@@ -5,6 +5,7 @@ import { ChevronRight, EyeOff, FolderOpen, Plus, Search, X } from '@renderer/com
 import { ipcClient } from '@renderer/lib/ipc-client'
 import { rememberTitleFollowsLatest } from '@renderer/lib/session-title-follow'
 import { activateWorkspace } from '@renderer/lib/activate-workspace'
+import { closeWorkspaceTerminals } from '@renderer/features/terminal/close-workspace-terminals'
 import { SidebarAnimatedCollapse } from '@renderer/components/ui/sidebar-animated-collapse'
 import { SandboxContextMenuPortal } from './sandbox-context-menu'
 import { useSandboxContextMenu } from './use-sandbox-context-menu'
@@ -215,6 +216,8 @@ export function ProjectSidebar({
     }
     // 立即隐藏（乐观更新），再以主进程返回的列表校准
     setHiddenProjects([...hiddenProjects, ...targets])
+    // 隐藏 = 不再跑这个项目：关掉归属它的终端（含跑 git 命令的窗口），进程不留在后台。
+    void closeWorkspaceTerminals(targets).catch(() => {})
     void ipcClient
       .invoke('project.hide', { paths: targets })
       .then((res) => {

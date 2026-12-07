@@ -4,7 +4,7 @@
 > 事实源：`src/main/**/*.ts` 中的 `registerHandler` / `registerHandlerWithSchema` 调用。
 > 手写文档在 `doc/IPC-CONTRACTS.md`；本文件保证「代码里注册了什么」与「文档里写了什么」不会漂移。
 
-- invoke 通道：**423** 个（唯一）
+- invoke 通道：**431** 个（唯一）
 - main → renderer 事件通道：**13** 个（唯一）
 - 非字面量注册：**0** 处
 - 动态事件通道（通道名非常量，未收录）：**9** 处
@@ -21,10 +21,10 @@
 | `gitBoard` | 32 |
 | `workspace` | 22 |
 | `teamBoard` | 20 |
+| `purge` | 17 |
 | `desktop` | 16 |
 | `extensions` | 15 |
 | `canvas` | 14 |
-| `purge` | 12 |
 | `remote` | 12 |
 | `feedback` | 9 |
 | `grow` | 9 |
@@ -34,6 +34,7 @@
 | `sessionGoal` | 9 |
 | `prompt` | 8 |
 | `app` | 7 |
+| `delegate` | 7 |
 | `pi` | 7 |
 | `packages` | 6 |
 | `ssh` | 6 |
@@ -47,7 +48,6 @@
 | `shell` | 5 |
 | `skills` | 5 |
 | `terminal` | 5 |
-| `delegate` | 4 |
 | `git` | 4 |
 | `imageGen` | 4 |
 | `project` | 4 |
@@ -251,6 +251,28 @@
 | `ipc:teamBoard.task.create` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 | `ipc:teamBoard.taskStatus` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 
+### purge（17）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:purge.choosePersona` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.getState` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.listSessions` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.listVersions` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.readPersona` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.readVersions` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.reinstall` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.restoreVersion` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.saveTemplate` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.saveVersion` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setEnabled` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setMode` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setPersona` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setPrimer` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setSession` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setStrength` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setThinking` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+
 ### desktop（16）
 
 | 通道 | 注册方式 | 注册位置 |
@@ -310,23 +332,6 @@
 | `ipc:canvas.prototype.compile` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
 | `ipc:canvas.svgToPng` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
 | `ipc:canvas.toolResponse` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
-
-### purge（12）
-
-| 通道 | 注册方式 | 注册位置 |
-| --- | --- | --- |
-| `ipc:purge.choosePersona` | registerHandler | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.getState` | registerHandler | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.listSessions` | registerHandler | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.reinstall` | registerHandler | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.saveTemplate` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setEnabled` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setMode` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setPersona` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setPrimer` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setSession` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setStrength` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setThinking` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
 
 ### remote（12）
 
@@ -453,6 +458,18 @@
 | `ipc:app.ignoreUpdateVersion` | registerHandler | `src/main/ipc/handlers/settings.ts` |
 | `ipc:app.openRelease` | registerHandler | `src/main/ipc/handlers/settings.ts` |
 | `ipc:app.shellReady` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+
+### delegate（7）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:delegate.roster` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.runStates` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.sessionFiles` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.sessionRuns` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.taskList` | registerHandler | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.taskRead` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.taskSave` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
 
 ### pi（7）
 
@@ -588,15 +605,6 @@
 | `ipc:terminal.profiles` | registerHandlerWithSchema | `src/main/ipc/handlers/terminal.ts` |
 | `ipc:terminal.resize` | registerHandlerWithSchema | `src/main/ipc/handlers/terminal.ts` |
 | `ipc:terminal.runTasks` | registerHandlerWithSchema | `src/main/ipc/handlers/terminal.ts` |
-
-### delegate（4）
-
-| 通道 | 注册方式 | 注册位置 |
-| --- | --- | --- |
-| `ipc:delegate.roster` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
-| `ipc:delegate.runStates` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
-| `ipc:delegate.sessionFiles` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
-| `ipc:delegate.sessionRuns` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
 
 ### git（4）
 

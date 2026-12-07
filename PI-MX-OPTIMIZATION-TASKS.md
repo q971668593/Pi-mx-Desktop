@@ -272,3 +272,25 @@ SDK 段落的 `model.auth.providers` 是**惰性加载**的：展开 SDK 供应�
 | `npm run test:scripts` | 4 个既有失败（`incomplete-assistant-timeline` / `ipc-schema-coverage` 56>55 / `session-goal-contract` / `structure-boundaries`），本轮未新增未校验 handler（5 个新通道全部 `registerHandlerWithSchema`），计数未变 |
 
 > 订阅登录的 `getDeviceId` 复用生图身份里的安装 UUID —— 「Sign in with ChatGPT」要求 `urn:uuid:<uuid>`，否则直接报 "requires a device ID (UUID)"。
+
+---
+
+## worktree 删除安全 + 隐藏/移除项目关终端（分支 fix/worktree-safety，用户 m00923 批准）
+
+- 背景：worktree 评审（m00922）发现删除无运行会话保护、确认文案不提示丢改动；用户确认隐藏/移除后终端确实还挂着（hide/remove 只改列表不动 terminal store）。
+- 改动（分身 `E:/gitWarehouse/maxv/Pi-mx-Desktop.worktrees/fix-worktree-safety`）：
+  1. `worktrees-panel.tsx handleRemove`：删前先 `ipc:desktop.killWorker` 逐个停掉该分身运行中会话，再 `closeWorkspaceTerminals([path])` 关终端；确认条拼出“将丢弃 X 个未提交改动 / 将先停止 N 个运行中会话并关闭它的终端”。
+  2. 新增 `terminal/close-workspace-terminals.ts`：按 workspace 相等或 cwd 落在目录下匹配 tab，逐 pane `closePane + disposeTerminalInstance + terminal.kill`（跟手动点 × 同链路），返回关闭数。
+  3. `project-sidebar.tsx hideProjects` / `project-context-menu.tsx runRemove` 成功后调它；`runDeleteWorktree`（侧栏删次级分身）同样收终端。
+  4. 附带 `npm run gen:ipc`：补上基线就缺的 8 个通道（delegate.task* + purge.*Versions，主分支已修但未提交，分身基线没有）。
+
+**验收（分身内实测）**
+
+| 命令 | 结果 |
+|---|---|
+| `tsc -p tsconfig.web.json` / `tsconfig.node.json` | ✅ 0 |
+| `eslint`（5 个改动文件） | ✅ 0 |
+| `vitest` 新增 `close-workspace-terminals.test.ts` 3 例 + store/git-worktrees/desktop-worktrees | ✅ 全过 |
+| `npm run test:scripts` | ✅ 97 文件 293 通过（gen:ipc 后） |
+
+- 已知取舍：撤销“从列表移除”不会复活已关终端；隐藏/移除不碰 AI 会话（只关终端，会话照跑，用户只要求了终端）。

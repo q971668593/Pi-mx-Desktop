@@ -5,6 +5,7 @@ import { Archive, FolderOpen, GitFork, ListX, Pencil, Trash2 } from '@renderer/c
 import { ipcClient } from '@renderer/lib/ipc-client'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { activateWorkspace } from '@renderer/lib/activate-workspace'
+import { closeWorkspaceTerminals } from '@renderer/features/terminal/close-workspace-terminals'
 import { projectDisplayNameKey, workspacePathsEqual } from '@shared/workspace-path'
 import { toast } from 'sonner'
 import {
@@ -127,6 +128,8 @@ export function ProjectContextMenuPortal({
         return
       }
       const removedPaths = target.isRepositoryGroup && target.groupPaths?.length ? [target.path, ...target.groupPaths] : [target.path]
+      // 从列表移除 = 不再跑这个项目：关掉归属它的终端，进程不留在后台（撤销恢复不会复活终端）。
+      void closeWorkspaceTerminals(removedPaths).catch(() => {})
       const store = useUIStore.getState()
       const nextRecent = Array.isArray(r.recentProjects)
         ? r.recentProjects
@@ -178,6 +181,8 @@ export function ProjectContextMenuPortal({
         toast.error(r?.error || t('common:sidebar.deleteFailed'))
         return
       }
+      // 分身目录已删：关掉归属它的终端，会话侧由 worktrees 面板负责先停，这里只收终端。
+      void closeWorkspaceTerminals([target.path]).catch(() => {})
       const store = useUIStore.getState()
       if (Array.isArray(r.recentProjects)) useUIStore.setState({ recentProjects: r.recentProjects })
       if (store.currentWorkspace && workspacePathsEqual(store.currentWorkspace, target.path)) {

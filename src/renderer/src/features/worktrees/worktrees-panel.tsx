@@ -35,6 +35,7 @@ import { AnimatedHeight } from '@renderer/components/ui/animated-height'
 import { ipcClient, onGitWorkspaceChanged } from '@renderer/lib/ipc-client'
 import { activateWorkspace } from '@renderer/lib/activate-workspace'
 import { openTerminalTab } from '@renderer/features/terminal/terminal-drawer'
+import { closeWorkspaceTerminals } from '@renderer/features/terminal/close-workspace-terminals'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { slugifyWorktreeBranchFromPrompt } from '@renderer/stores/draft-worktree-store'
 import { usePanelIntentStore } from '@renderer/stores/panel-intent-store'
@@ -261,6 +262,19 @@ export function WorktreesPanel() {
     if (!currentWorkspace || tree.isMain) return
     setRemovingPath(tree.path)
     try {
+      // 先停掉跑在这个 worktree 里的会话：目录马上就没了，不停它们就会一直报错。
+      const running = tree.runningSessions ?? []
+      if (running.length > 0) {
+        await Promise.allSettled(
+          running.map((rs) =>
+            rs.sessionFile
+              ? ipcClient.invoke('ipc:desktop.killWorker', { sessionFile: rs.sessionFile }).catch(() => {})
+              : Promise.resolve(),
+          ),
+        )
+      }
+      // 再关掉归属这个 worktree 的终端：跟隐藏/移除项目同逻辑，删了就是不跑了。
+      await closeWorkspaceTerminals([tree.path]).catch(() => {})
       const res = (await ipcClient.invoke('desktop.removeGitWorktree', {
         workspaceId: repoPath || currentWorkspace,
         worktreePath: tree.path,
@@ -724,7 +738,7 @@ export function WorktreesPanel() {
                       <span className="text-foreground-secondary">
                         {tree.occupiedByTeam
                           ? '该 worktree 被团队任务占用，确认强删？'
-                          : '确认删除这个 worktree？'}
+                          : `确认删除这个 worktree？${tree.dirtyCount > 0 ? `将丢弃 ${tree.dirtyCount} 个未提交改动。` : ''}${tree.runningCount > 0 ? `将先停止 ${tree.runningCount} 个运行中会话并关闭它的终端。` : ''}`}
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
