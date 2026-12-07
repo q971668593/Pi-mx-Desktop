@@ -9,6 +9,7 @@ import { buildPluginAdapters } from '../../../extension-compat/plugin-adapters'
 import { invalidateAdapterCatalog, prepareAdapterCatalog, loadAdapterCatalog } from '../../../extension-compat/adapter-loader'
 import { listMissingRuntimePackages, appendMissingGitPackagesToSettings, addCapabilityPackage, CAPABILITY_PACKAGES } from '../../pi-packages-sync'
 import { checkPiMarketplaceUpdates, getPiMarketplacePackageDetails, installPiMarketplacePackage, listConfiguredPiPackages, removePiMarketplacePackage, searchPiMarketplace, updatePiMarketplacePackage } from '../../pi-marketplace'
+import { registerPackageHandlers } from './packages'
 import { completeWithPluginModel } from '../../plugin-model'
 
 async function restartWorkerAfterPackageChange(): Promise<string | undefined> {
@@ -26,6 +27,9 @@ async function restartWorkerAfterPackageChange(): Promise<string | undefined> {
 }
 
 export function registerExtensionHandlers(): void {
+  // 插件中心包管理（上游 v0.8.2 移植）：npm 搜索 / pi install-remove-update-list / gh 账号卡片。
+  // 在此挂接以避免改动 src/main/index.ts 的注册清单。
+  registerPackageHandlers()
   registerHandler('ipc:extensions.installCapabilityPackage', async (req) => {
     const capability = req?.capability === 'computer' ? 'computer' : req?.capability === 'web-search' ? 'web-search' : null
     if (!capability) return { ok: false, error: 'unknown_capability' }

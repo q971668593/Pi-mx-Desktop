@@ -2,6 +2,7 @@ import { toast } from 'sonner'
 import i18n from '@renderer/lib/i18n'
 import { ipcClient } from '@renderer/lib/ipc-client'
 import { commitSessionDisplayMeta } from '@renderer/lib/session-display-meta'
+import { trackPendingSessionConfig } from '@renderer/lib/session-config-barrier'
 import { sessionFilesEqual } from '@renderer/lib/session-file-key'
 import { normalizeThinkingLevel } from '@renderer/lib/format-run-display'
 import { boundThinkingLevelFor, setModelThinkingBinding } from '@renderer/lib/model-thinking-bindings'
@@ -47,7 +48,10 @@ export async function applyThinkingLevel(level: string): Promise<void> {
     return
   }
   try {
-    await ipcClient.invoke('thinkingLevel.set', { sessionId: '', sessionFile, level })
+    await trackPendingSessionConfig(
+      sessionFile,
+      ipcClient.invoke('thinkingLevel.set', { sessionId: '', sessionFile, level }),
+    )
     commitSessionDisplayMeta(sessionFile, { thinkingLevel: level })
   } catch (e) {
     // Roll back only if nothing newer set this session's level meanwhile.

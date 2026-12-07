@@ -24,6 +24,23 @@ const findEditor = (container: HTMLElement) => {
   return host ? EditorView.findFromDOM(host) : null
 }
 describe('file preview', () => {
+  it.each(['report.PDF', 'report.docx'])('uses bounded binary reads and offers a fallback for %s', async (relativePath) => {
+    vi.mocked(ipcClient.invoke).mockResolvedValueOnce({ ok: false, error: 'too_large' }).mockResolvedValueOnce({ ok: true })
+    const readText = vi.fn()
+    render(<FilePreviewRouter workspaceRoot="/ws" relativePath={relativePath} readText={readText} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('preview.office.tooLarge')
+    expect(ipcClient.invoke).toHaveBeenCalledWith('shell.readBinaryPreview', { workspaceRoot: '/ws', path: relativePath })
+    expect(readText).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'preview.openInSystem' }))
+    expect(ipcClient.invoke).toHaveBeenCalledWith('shell.openPath', { path: `/ws/${relativePath}` })
+  })
+  it('keeps legacy Word documents on the external-open path', () => {
+    const readText = vi.fn()
+    render(<FilePreviewRouter workspaceRoot="/ws" relativePath="report.doc" readText={readText} />)
+    expect(screen.getByText('preview.binary')).toBeInTheDocument()
+    expect(ipcClient.invoke).not.toHaveBeenCalled()
+    expect(readText).not.toHaveBeenCalled()
+  })
   it('renders Markdown beyond 800 lines with formatting', async () => {
     const content = Array.from({ length: 1000 }, (_, i) => `line ${i + 1}`).join('\n')
     const readText = vi.fn().mockResolvedValue({ ok: true, content, truncated: false })

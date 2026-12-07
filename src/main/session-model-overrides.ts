@@ -24,6 +24,13 @@ export type PendingSessionModel = {
   requestedAt: number
   /** Thinking level the user picked for this session while no worker was alive. */
   thinkingLevel?: string
+  /**
+   * Wall-clock ms of the last failed apply attempt. While unset the pick has never been tried,
+   * so runtime.getState may report it optimistically; once set, whatever the worker/session
+   * file reports is the truth and the UI must not flip back to the failed pick. A fresh pick
+   * (`set`) replaces the whole entry, which clears the marker automatically.
+   */
+  lastApplyFailedAt?: number
 }
 
 type OverridesFile = { version: number; overrides: PendingSessionModel[] }
@@ -44,6 +51,12 @@ export interface SessionModelOverrides {
   get(sessionFile: string): PendingSessionModel | null
   /** Remove after the worker confirmed the model change. */
   clear(sessionFile: string): void
+  /**
+   * Record that applying this session's pick failed. The entry is kept (the user's choice
+   * must not silently vanish) but is no longer eligible for optimistic runtime.getState fills.
+   */
+  /** Marks the entry as rejected by the worker; returns false when nothing was marked. */
+  markApplyFailed(sessionFile: string): boolean
   list(): PendingSessionModel[]
 }
 
@@ -124,6 +137,14 @@ export function createSessionModelOverrides(options: SessionModelOverridesOption
       const rows = load()
       const next = rows.filter((row) => row.sessionFile !== sessionFile)
       if (next.length !== rows.length) save(next)
+    },
+    markApplyFailed(sessionFile) {
+      const rows = load()
+      const row = rows.find((item) => item.sessionFile === sessionFile)
+      if (!row) return false
+      row.lastApplyFailedAt = now()
+      save(rows)
+      return true
     },
     list() {
       return load()

@@ -67,9 +67,12 @@ class HostConnection(
     private val tlsPin: String? = null,
     /** 自建中转（自签证书）的指纹：只在连中转地址时用得上，和电脑自己的指纹二选一。 */
     private val relayPin: String? = null,
-    private val client: HttpClient = httpClientFor(tlsPin, relayPin),
+    private val externalClient: HttpClient? = null,
     private val pingIntervalMs: Long = 15_000,
 ) {
+    // 外部没传 client 就自己建一个，并记住它是「自有的」：stop 时只关自有的，长期保活不会泄漏 OkHttp 线程池。
+    private val ownsClient = externalClient == null
+    private val client: HttpClient = externalClient ?: httpClientFor(tlsPin, relayPin)
     sealed interface State {
         data object Idle : State
         data class Connecting(val endpoint: String, val attempt: Int) : State
@@ -121,6 +124,12 @@ class HostConnection(
         loop = null
         failPending()
         _state.value = State.Idle
+        closeClient()
+    }
+
+    /** close() 幂等：runLoop 异常终止（如 Refused）和 stop() 都可能走到这里。 */
+    private fun closeClient() {
+        if (ownsClient) runCatching { client.close() }
     }
 
     /** Skip the backoff wait (app came to the foreground, network changed, user tapped retry). */
@@ -172,6 +181,7 @@ class HostConnection(
                 } catch (e: HandshakeException) {
                     if (e.code != "bad") {
                         _state.value = State.Refused(e.code)
+                        closeClient()
                         return
                     }
                     lastError = e.code

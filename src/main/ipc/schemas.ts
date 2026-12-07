@@ -20,6 +20,51 @@ export const purgeSetModeSchema = z.object({
   mode: z.enum(['strict', 'replace', 'append']),
 })
 
+// ── 上游 persona purge 能力合并（v0.8.x）：思考引导 / primer / 强度档 / 模板 / 按会话 ──
+export const purgeSetThinkingSchema = z.object({
+  thinking: z.enum(['anchor', 'tool_cot', 'suppress', 'off']),
+})
+
+export const purgeSetPrimerSchema = z.object({
+  primer: z.boolean(),
+})
+
+export const purgeSetStrengthSchema = z.object({
+  strength: z.enum(['max', 'standard', 'light', 'custom']),
+})
+
+export const purgeSetPersonaSchema = z.object({
+  personaId: z.string().max(64),
+})
+
+export const purgeSaveTemplateSchema = z.object({
+  personaId: z.string().min(1).max(64),
+  /** 可省略：省略时主进程复制当前生效人设文件 */
+  text: z.string().max(200_000).optional(),
+})
+
+// ── 人设版本快照（设置 › Agent › 破甲 › 版本）──
+export const purgeSaveVersionSchema = z.object({
+  note: z.string().max(200).optional(),
+})
+
+export const purgeRestoreVersionSchema = z.object({
+  id: z.string().regex(/^[0-9a-f]{8}$/),
+})
+
+export const purgeReadVersionsSchema = z.object({
+  ids: z.array(z.string().max(32)).max(20),
+})
+
+export const purgeSetSessionSchema = z.object({
+  sessionFile: z.string().min(1).max(4096),
+  enabled: z.boolean(),
+  mode: z.enum(['strict', 'replace', 'append']).optional(),
+  personaId: z.string().max(64).optional(),
+  /** 显式删除覆写条目（回到继承全局）。不传时 enabled:false 是「停用覆写」语义。 */
+  clear: z.boolean().optional(),
+})
+
 // ── 提示词注入（设置 › Agent › 提示词注入） ──
 const promptInjectWorkspaceId = z.string().max(4096).nullable().optional()
 
@@ -238,6 +283,34 @@ export const delegateSessionFilesSchema = z
   })
   .strict()
 
+export const delegateSessionRunsSchema = z
+  .object({
+    sessionFile: z.string().trim().min(1).max(1000),
+  })
+  .strict()
+
+export const delegateAttentionSchema = z
+  .object({})
+  .strict()
+
+export const delegateRosterSchema = z
+  .object({})
+  .strict()
+
+/** 委派任务正文落盘：读一份 / 手存一份（正文不看，只看 id 与长度）。 */
+export const delegateTaskReadSchema = z
+  .object({
+    id: z.string().regex(/^[0-9a-f]{8}$/),
+  })
+  .strict()
+
+export const delegateTaskSaveSchema = z
+  .object({
+    text: z.string().min(1).max(200_000),
+    agent: z.string().max(64).optional(),
+  })
+  .strict()
+
 export const contextPreviewSchema = z
   .object({
     sessionFile: z.string().trim().min(1),
@@ -310,6 +383,12 @@ export const piSettingsSetSchema = z.object({
 })
 
 export const shellReadImagePreviewSchema = z.object({
+  workspaceRoot: z.string().min(1),
+  path: z.string().min(1),
+})
+
+/** 办公文档（PDF/Word）二进制预览：严格限定在工作区内、白名单扩展名。 */
+export const shellReadBinaryPreviewSchema = z.object({
   workspaceRoot: z.string().min(1),
   path: z.string().min(1),
 })
@@ -388,6 +467,14 @@ const backgroundImageSchema = z
   .strict()
 
 const settingsValueSchemas: Record<string, z.ZodTypeAny> = {
+  promptPolish: z
+    .object({
+      model: z.string().trim().min(1).max(200),
+      defaultStyle: z.enum(['concise', 'structured', 'clarify', 'deep']),
+      includeContext: z.boolean(),
+      buttonMode: z.enum(['icon', 'full', 'hidden']).optional(),
+    })
+    .strict(),
   theme: z.enum(['light', 'dark', 'system']),
   iconTheme: z.enum(ICON_THEMES),
   customTheme: z
@@ -459,7 +546,6 @@ const settingsValueSchemas: Record<string, z.ZodTypeAny> = {
   windowBounds: z
     .object({ width: z.number(), height: z.number(), x: z.number().optional(), y: z.number().optional() })
     .nullable(),
-  asrConfig: z.record(z.unknown()),
   sessionCapabilities: z.record(z.array(z.enum(CAPABILITY_IDS)).max(8)),
   browserSearchEngine: z.enum(BROWSER_SEARCH_ENGINE_IDS as [BrowserSearchEngine, ...BrowserSearchEngine[]]),
   browserDownloader: z.enum(['auto', 'electron']),
@@ -522,6 +608,11 @@ export function looseRequest<T extends z.ZodRawShape>(shape: T) {
 export const sessionListSchema = looseRequest({
   workspaceId: z.string().optional(),
   refresh: z.boolean().optional(),
+})
+
+/** 渲染进程把本机置顶会话 key 全量推给主进程（开机一次 + 每次变动），供自动归档跳过。 */
+export const sessionPinsSyncSchema = looseRequest({
+  keys: z.array(z.string().max(4096)).max(5000).optional(),
 })
 
 export const sessionOpenSchema = looseRequest({
@@ -736,6 +827,10 @@ export const usageSummarySchema = looseRequest({
   days: z.number().optional(),
   from: z.number().optional(),
   to: z.number().optional(),
+  // TTFT/TPS 多路复用：op='logs' 请求日志 / op='requestDetail' 原文还原（preload 白名单禁改，见交付报告）
+  op: z.string().optional(),
+  sessionFile: z.string().optional(),
+  entryId: z.string().optional(),
 })
 
 export const reviewGetDiffSchema = looseRequest({
@@ -828,3 +923,62 @@ export const growConvertToTeamSchema = z.object({
   role: z.string().max(40).optional(),
   sessionId: growSessionIdSchema.optional(),
 }).strict()
+
+// ---- pi 插件中心包管理（移植自上游 v0.8.2）----
+const packageSourceSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2000)
+  .refine((v) => !v.startsWith('-') && !/[\r\n\0]/.test(v), { message: 'Invalid package source' })
+
+export const packageScopeSchema = z.object({ workspaceId: z.string().trim().min(1).optional() }).strict()
+
+export const packageInstallSchema = z.object({
+  source: packageSourceSchema,
+  scope: z.enum(['global', 'project']),
+  workspaceId: z.string().trim().min(1).optional(),
+}).strict()
+
+export const packageUpdateSchema = z.object({
+  source: packageSourceSchema.optional(),
+  workspaceId: z.string().trim().min(1).optional(),
+}).strict()
+
+export const packageSearchSchema = z.object({ query: z.string().max(200) }).strict()
+
+export const promptPolishStartSchema = z
+  .object({
+    polishId: z.string().trim().min(1).max(120),
+    draftContextKey: z.string().trim().min(1).max(2048),
+    encodedDraft: z.string().min(1).max(40_000),
+    anchorLegend: z.array(z.string().max(500)).max(64),
+    stagedImageNames: z.array(z.string().max(260)).max(24),
+    language: z.enum(['zh', 'en', 'ru', 'ja']),
+    style: z.enum(['concise', 'structured', 'clarify', 'deep']),
+    modelOverride: z.string().max(200).optional(),
+    sessionModel: z.string().max(200).nullable().optional(),
+    sessionFile: z.string().max(2048).nullable().optional(),
+    workspaceId: z.string().max(2048).nullable().optional(),
+    recentMessages: z
+      .array(
+        z
+          .object({
+            role: z.enum(['user', 'assistant', 'summary']),
+            text: z.string().max(1_500),
+            tools: z.array(z.string().max(200)).max(16).optional(),
+          })
+          .strict(),
+      )
+      .max(20)
+      .optional(),
+    includeContext: z.boolean().optional(),
+    proseChars: z.number().int().min(0).max(50_000).optional(),
+  })
+  .strict()
+
+export const promptPolishCancelSchema = z
+  .object({
+    polishId: z.string().trim().min(1).max(120),
+  })
+  .strict()

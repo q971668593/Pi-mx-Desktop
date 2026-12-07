@@ -14,7 +14,12 @@ export const BUILTIN_COMMANDS: SlashCommand[] = [
   { id: 'fork', name: '/fork', category: 'builtin' },
   { id: 'clone', name: '/clone', category: 'builtin' },
   { id: 'tree', name: '/tree', category: 'builtin' },
-  { id: 'purge', name: '/purge', category: 'builtin' },
+  { id: 'inject', name: '/inject', category: 'builtin' },
+  // 终端 CLI 对等命令（第一期）
+  { id: 'export', name: '/export', category: 'builtin' },
+  { id: 'import', name: '/import', category: 'builtin' },
+  { id: 'session', name: '/session', category: 'builtin' },
+  { id: 'copy', name: '/copy', category: 'builtin' },
 ]
 
 export const BUILTIN_CMD_I18N: Record<string, string> = {
@@ -26,7 +31,11 @@ export const BUILTIN_CMD_I18N: Record<string, string> = {
   fork: 'composer:commands.fork',
   clone: 'composer:commands.clone',
   tree: 'composer:commands.tree',
-  purge: 'composer:commands.purge',
+  inject: 'composer:commands.inject',
+  export: 'composer:commands.export',
+  import: 'composer:commands.import',
+  session: 'composer:commands.session',
+  copy: 'composer:commands.copy',
 }
 
 export const CATEGORY_COLORS: Record<string, string> = {

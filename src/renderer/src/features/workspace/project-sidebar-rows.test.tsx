@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUIStore } from '@renderer/stores/ui-store'
 import i18n from '@renderer/lib/i18n'
 import { ProjectSessionTree } from './project-sidebar-rows'
+import { reloadPinnedSessions } from './pinned-sessions'
 
 // The assertions below use the English copy; the app ships Chinese by default.
 beforeAll(async () => {
@@ -518,5 +519,114 @@ describe('ProjectSessionTree ordering', () => {
 
     expect(screen.getByText('5 min')).toBeInTheDocument()
     expect(screen.queryByText('1 min')).toBeNull()
+  })
+})
+
+describe('ProjectSessionTree pagination', () => {
+  function sessions(count: number) {
+    const now = Date.now()
+    return Array.from({ length: count }, (_, i) => ({
+      sessionId: `s${i}`,
+      sessionFile: `/sessions/s${i}.jsonl`,
+      title: `Session ${i}`,
+      // i 越小越新：s0 最新
+      updatedAt: now - i * 60_000,
+      lastUserMessageAt: now - i * 60_000,
+      modelId: '',
+    }))
+  }
+
+  beforeEach(() => {
+    // 上面 describe 的用例会往这个 mock 里塞 live children，串到分页用例就说不清了。
+    mocks.collectActiveSubagentSessionChildren.mockReset()
+    mocks.collectActiveSubagentSessionChildren.mockReturnValue([])
+    mocks.openSubagentSessionPreview.mockReset()
+    useUIStore.setState({
+      currentWorkspace: '/workspace',
+      currentSessionId: null,
+      historySessionFile: null,
+      timelineItems: [],
+      sessionRuntimeRunning: {},
+      subagentSessionGroup: null,
+    })
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    localStorage.removeItem('pi-desktop:pinned-sessions:v1')
+    reloadPinnedSessions()
+  })
+
+  function renderTree(projectSessions: ReturnType<typeof sessions>, extra: Record<string, unknown> = {}) {
+    return render(
+      <ProjectSessionTree
+        workspacePath="/workspace"
+        projectSessions={projectSessions}
+        loading={false}
+        currentWorkspace="/workspace"
+        currentSessionId={null}
+        onSessionContextMenu={vi.fn()}
+        {...extra}
+      />,
+    )
+  }
+
+  it('shows only the newest 10 sessions by default with a show-more row', () => {
+    const { container } = renderTree(sessions(15))
+    const rows = container.querySelectorAll('.sidebar-session-tree > [data-session-file]')
+    expect(rows).toHaveLength(10)
+    // 最新的 s0 在，第 11 老的 s10 不在
+    expect(screen.getByText('Session 0')).toBeInTheDocument()
+    expect(screen.queryByText('Session 10')).not.toBeInTheDocument()
+    expect(screen.getByText(/Show older conversations/)).toHaveTextContent('5 more')
+  })
+
+  it('reveals 10 more per click until everything is visible', () => {
+    const { container } = renderTree(sessions(21))
+    fireEvent.click(screen.getByText(/Show older conversations/))
+    expect(container.querySelectorAll('.sidebar-session-tree > [data-session-file]')).toHaveLength(20)
+    expect(screen.getByText(/Show older conversations/)).toHaveTextContent('1 more')
+    fireEvent.click(screen.getByText(/Show older conversations/))
+    expect(container.querySelectorAll('.sidebar-session-tree > [data-session-file]')).toHaveLength(21)
+    expect(screen.queryByText(/Show older conversations/)).not.toBeInTheDocument()
+  })
+
+  it('pinned sessions always show and do not consume the page quota', () => {
+    // 置顶的 s12 本来排在第 13 位（分页外）：置顶后必须出现，且 unpinned 仍占满 10 个名额。
+    localStorage.setItem('pi-desktop:pinned-sessions:v1', JSON.stringify(['/sessions/s12.jsonl']))
+    act(() => reloadPinnedSessions())
+    const { container } = renderTree(sessions(15))
+    // 1 个置顶 + 10 个 unpinned 名额
+    expect(container.querySelectorAll('.sidebar-session-tree > [data-session-file]')).toHaveLength(11)
+    expect(screen.getByText('Session 12')).toBeInTheDocument()
+    expect(screen.getByText('Session 9')).toBeInTheDocument()
+    expect(screen.queryByText('Session 10')).not.toBeInTheDocument()
+    // 剩余未显示的 unpinned：15 - 1(置顶) - 10(名额) = 4
+    expect(screen.getByText(/Show older conversations/)).toHaveTextContent('4 more')
+    localStorage.removeItem('pi-desktop:pinned-sessions:v1')
+    act(() => reloadPinnedSessions())
+  })
+
+  it('auto-expands the page when a selected session sits beyond the visible quota', () => {
+    useUIStore.setState({ historySessionFile: '/sessions/s12.jsonl' })
+    renderTree(sessions(15))
+    // s12 是第 13 新的会话，被选中后分页必须扩到能看见它，不能开着却消失。
+    expect(screen.getByText('Session 12')).toBeInTheDocument()
+    expect(screen.queryByText(/Show older conversations/)).not.toBeInTheDocument()
+    useUIStore.setState({ historySessionFile: null })
+  })
+
+  it('does not paginate while searching or filtering by status', () => {
+    const all = sessions(15).map((s, i) => ({ ...s, title: i === 12 ? 'Needle target' : s.title }))
+    const { container } = renderTree(all, { searchQuery: 'needle' })
+    expect(container.querySelectorAll('.sidebar-session-tree > [data-session-file]')).toHaveLength(1)
+    expect(screen.getByText('Needle target')).toBeInTheDocument()
+    expect(screen.queryByText(/Show older conversations/)).not.toBeInTheDocument()
+  })
+
+  it('shows everything when there are 10 or fewer sessions', () => {
+    const { container } = renderTree(sessions(10))
+    expect(container.querySelectorAll('.sidebar-session-tree > [data-session-file]')).toHaveLength(10)
+    expect(screen.queryByText(/Show older conversations/)).not.toBeInTheDocument()
   })
 })

@@ -1,18 +1,25 @@
 import { normalizeSessionFileKey, sessionFilesEqual } from '@renderer/lib/session-file-key'
 
-export type SessionAttention = 'idle' | 'working' | 'needs-you' | 'done'
+export type SessionAttention = 'idle' | 'working' | 'waiting' | 'needs-you' | 'done'
 
 export type SessionAttentionFacts = {
   running: boolean
   waitingUi: boolean
   settledUnseen: boolean
   viewing: boolean
+  /** Live acp_delegate children owned by this session, counted by the main-process watchdog. */
+  delegatesWaiting?: number
 }
 
-/** Pure four-state projection. needs-you covers working. Viewing clears done. */
+/**
+ * Pure projection. needs-you covers working; 'waiting' (delegates still running) is a live
+ * activity state like 'working' — viewing must not clear it. Viewing clears done.
+ */
 export function reduceSessionAttention(facts: SessionAttentionFacts): SessionAttention {
   if (facts.waitingUi) return 'needs-you'
   if (facts.running) return 'working'
+  // 主回合已结束但它派出的子代理还在跑：会话既没"干完"也没"闲着"。
+  if ((facts.delegatesWaiting ?? 0) > 0) return 'waiting'
   if (facts.viewing) return 'idle'
   if (facts.settledUnseen) return 'done'
   return 'idle'
@@ -37,16 +44,18 @@ export function selectSessionAttention(
 
 export function countAttention(
   attention: Record<string, SessionAttention>,
-): { working: number; needsYou: number; done: number } {
+): { working: number; waiting: number; needsYou: number; done: number } {
   let working = 0
+  let waiting = 0
   let needsYou = 0
   let done = 0
   for (const value of Object.values(attention)) {
     if (value === 'working') working += 1
+    else if (value === 'waiting') waiting += 1
     else if (value === 'needs-you') needsYou += 1
     else if (value === 'done') done += 1
   }
-  return { working, needsYou, done }
+  return { working, waiting, needsYou, done }
 }
 
 export function listAttentionSessions(

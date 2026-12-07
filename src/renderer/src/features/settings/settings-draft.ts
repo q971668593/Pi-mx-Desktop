@@ -9,7 +9,6 @@ import { applyBackground } from '@renderer/lib/theme/background-layer'
 import { ipcClient } from '@renderer/lib/ipc-client'
 import { applyIconTheme } from '@renderer/components/icons'
 import { useUIStore } from '@renderer/stores/ui-store'
-import type { AsrConfig } from '@shared/asr-types'
 import { normalizeIconTheme, type IconTheme } from '@shared/icon-theme'
 import {
   type CustomCssOverride,
@@ -76,7 +75,6 @@ export type SettingsDraft = {
   rightPanelCatalog: RightPanelCatalogItem[]
   rightPanelPrefs: RightPanelPrefs
   rightPanelOrder: string[]
-  asrConfig: AsrConfig
   agentRuntime: AgentRuntimeChoice
   pluginModel: PluginModelChoice
 }
@@ -98,30 +96,6 @@ function normalizeLanguage(raw: unknown, fallback: LanguageChoice): LanguageChoi
   if (s.startsWith('zh')) return 'zh'
   if (s.startsWith('en')) return 'en'
   return fallback
-}
-
-function normalizeAsrForSignature(cfg: AsrConfig): AsrConfig {
-  const token = cfg.codexAccessToken?.trim()
-  return {
-    ...cfg,
-    codexAccessToken: token || undefined,
-    codexAuthFile: cfg.codexAuthFile?.trim() || undefined,
-    cliBinaryPath: cfg.cliBinaryPath?.trim() || undefined,
-    serverUrl: cfg.serverUrl?.trim() || undefined,
-    apiKey: cfg.apiKey?.trim() || undefined,
-    codexAccessTokenSet: cfg.codexAccessTokenSet,
-    codexAccessTokenPreview: cfg.codexAccessTokenPreview,
-    codexAccessTokenPreserved: cfg.codexAccessTokenPreserved,
-  }
-}
-
-export function asrConfigFromSettingsResponse(raw: AsrConfig): AsrConfig {
-  const a = raw || { provider: 'codex-asr-builtin' as const, language: 'auto' as const, timeoutMs: 120000, builtinServePort: 18788 }
-  const base = a.provider === 'none' ? { ...a, provider: 'codex-asr-builtin' as const } : a
-  return normalizeAsrForSignature({
-    ...base,
-    codexAccessToken: base.codexAccessToken?.trim() || undefined,
-  })
 }
 
 export function normalizeAgentRuntime(raw: unknown): AgentRuntimeChoice {
@@ -166,7 +140,6 @@ export function draftSignature(d: SettingsDraft): string {
     extensionOverrides: d.extensionOverrides,
     rightPanelPrefs: d.rightPanelPrefs,
     rightPanelOrder: d.rightPanelOrder,
-    asrConfig: normalizeAsrForSignature(d.asrConfig),
     agentRuntime: d.agentRuntime,
     pluginModel: d.pluginModel,
   })
@@ -215,7 +188,6 @@ export async function loadSettingsDraftFromDisk(i18nLanguage: string): Promise<S
     rightPanelCatalog: cat,
     rightPanelPrefs: prefs,
     rightPanelOrder: order,
-    asrConfig: asrConfigFromSettingsResponse((s.asrConfig || {}) as AsrConfig),
     agentRuntime: normalizeAgentRuntime(s.agentRuntime),
     pluginModel: normalizePluginModelChoice(s.pluginModel),
   }
@@ -319,7 +291,7 @@ export async function commitSettingsDraft(
   draft: SettingsDraft,
   i18n: I18n,
   baseline?: SettingsDraft | null,
-): Promise<AsrConfig> {
+): Promise<void> {
   const customThemeValue = draft.customTheme.light || draft.customTheme.dark ? draft.customTheme : null
   const prevCustomThemeValue = baseline
     ? (baseline.customTheme.light || baseline.customTheme.dark ? baseline.customTheme : null)
@@ -462,17 +434,6 @@ export async function commitSettingsDraft(
     })
   }
 
-  let savedAsr = draft.asrConfig
-  if (
-    !baseline ||
-    JSON.stringify(normalizeAsrForSignature(draft.asrConfig)) !==
-      JSON.stringify(normalizeAsrForSignature(baseline.asrConfig))
-  ) {
-    const asrRes = await ipcClient.invoke('settings.set', { key: 'asrConfig', value: draft.asrConfig })
-    savedAsr = asrConfigFromSettingsResponse((asrRes?.value || draft.asrConfig) as AsrConfig)
-    draft.asrConfig = savedAsr
-  }
-
   if (changed(draft.agentRuntime, baseline?.agentRuntime)) {
     await ipcClient.invoke('settings.set', { key: 'agentRuntime', value: draft.agentRuntime })
   }
@@ -494,5 +455,4 @@ export async function commitSettingsDraft(
     draft.rightPanelPrefs,
     draft.rightPanelOrder,
   )
-  return savedAsr
 }

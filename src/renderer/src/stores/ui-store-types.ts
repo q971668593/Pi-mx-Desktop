@@ -44,7 +44,7 @@ export type ToolTimelineItem = {
 
 export interface TimelineItem {
   id: string
-  type: 'user-message' | 'assistant-message' | 'tool-call' | 'compaction' | 'error' | 'slash'
+  type: 'user-message' | 'assistant-message' | 'tool-call' | 'compaction' | 'error' | 'slash' | 'shell'
   text?: string
   thinkingText?: string
   thinkingDuration?: number
@@ -63,6 +63,10 @@ export interface TimelineItem {
   isError?: boolean
   slashCommand?: string
   slashStatus?: 'dispatched' | 'ok' | 'error' | 'info'
+  /** `shell` 行（用户输入的 `!`/`!!` 命令）：退出码、被用户中止、不进模型上下文。 */
+  shellExitCode?: number | null
+  shellCancelled?: boolean
+  shellExcluded?: boolean
   errorKind?: 'error' | 'aborted' | 'retry'
   sessionEntryId?: string
   /** Force-quit / abort mid-stream — empty or partial assistant leaf */
@@ -252,12 +256,15 @@ export interface UIState {
   sessionRuntimeRunning: Record<string, boolean>
   sessionWaitingUi: Record<string, boolean>
   sessionSettledUnseen: Record<string, boolean>
+  sessionDelegatesWaiting: Record<string, number>
   sessionAttention: Record<string, SessionAttention>
   setSessionRuntimeRunning: (sessionFile: string, running: boolean) => void
   setSessionWaitingUi: (sessionFile: string, waiting: boolean) => void
   markSessionSettled: (sessionFile: string) => void
   markSessionViewed: (sessionFile: string) => void
   reconcileSessionRuntimeIdle: (sessionFile: string) => void
+  /** Bulk-refresh live delegate counts per session (normalized keys); sessions absent from the map are idle. */
+  setSessionDelegatesWaiting: (counts: Record<string, number>) => void
   /**
    * Session-scoped tool row expand memory (toolCallId → expanded).
    * Display-only; not persisted across app restarts.

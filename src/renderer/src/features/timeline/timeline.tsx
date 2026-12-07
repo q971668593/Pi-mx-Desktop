@@ -15,11 +15,13 @@ import { ipcClient } from '@renderer/lib/ipc-client'
 import { StreamingCaret } from './tool-card-primitives'
 import { SessionOpenLoadingView } from './session-open-loading'
 import { ThinkingChainBlock } from './thinking-chain-block'
+import { TimelineShellRow } from './timeline-shell-row'
 import { ReplyPlaceholder } from './reply-placeholder'
 import { ToolCallRow } from './tool-call-row'
 import { ToolGroupSummary } from './tool-group-summary'
 import { buildTimelineDisplayItems, type TimelineDisplayItem, type TimelineRawItem } from './timeline-display-items'
 import { MessageHoverActions, MessageHoverShell } from './message-hover-actions'
+import { DelegateCompletionCard, isDelegateCompletionText } from './delegate-completion-card'
 import { registerTimelineScrollEl } from './timeline-scroll-bridge'
 import { rafThrottle } from '@renderer/lib/raf-throttle'
 import { prependOlderTimelinePage } from '@renderer/lib/timeline-history-prepend'
@@ -95,8 +97,25 @@ const TimelineItemBase = memo(function TimelineItem({
     rewindEntryId ?? (row.sessionEntryId as string | undefined)
 
   if (item.type === 'user-message') {
-    const segments: Segment[] = (item.segments as Segment[] | undefined)?.length
-      ? (item.segments as Segment[])
+    // 子代理完成通知是注入的 user 文本（billion-context 机制）——画成系统事件卡而不是用户气泡。
+    // 只有纯文本单段才可能是通知；带图/附件的一定是真人输入。
+    const rawSegments = item.segments as Segment[] | undefined
+    const plainTextOnly =
+      (!rawSegments || rawSegments.length === 0 ||
+        (rawSegments.length === 1 && rawSegments[0].type === 'text')) &&
+      isDelegateCompletionText(String(item.text || ''))
+    if (plainTextOnly) {
+      return (
+        <DelegateCompletionCard
+          text={String(item.text ?? '')}
+          timestamp={Number(item.timestamp ?? 0) || undefined}
+          sessionEntryId={rewindTargetFor(item)}
+          showMessageActions={showMessageActions}
+        />
+      )
+    }
+    const segments: Segment[] = rawSegments?.length
+      ? rawSegments
       : [{ type: 'text', text: String(item.text || '') }]
     return (
       <div className="timeline-message-row timeline-user-row">
@@ -291,6 +310,11 @@ const TimelineItemBase = memo(function TimelineItem({
         )}
       </div>
     )
+  }
+
+  // 输入框 `!`/`!!` shell 命令行（终端 CLI 对等能力第一期）
+  if (item.type === 'shell') {
+    return <TimelineShellRow item={item as unknown as TimelineRawItem} />
   }
 
   if (item.type === 'slash') {

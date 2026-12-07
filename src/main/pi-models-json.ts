@@ -171,19 +171,115 @@ function normalizeDraftConfig(config: PiModelsConfig): PiModelsConfig {
   }
 }
 
+function dropUndefined(source: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(source)) {
+    if (value !== undefined) out[key] = value
+  }
+  return out
+}
+
+/**
+ * Merge one provider/model entry field by field.
+ *
+ * The baseline is the panel's projection of the file — exactly what the user saw — and the
+ * panel builds its draft from that same projection, so the semantics are uniform for every key:
+ *   key in baseline but missing from the draft → the user deleted it → it stays deleted;
+ *   key missing from the baseline              → the user never saw it (the projection does not
+ *                                                carry it, or it was added externally) → preserved.
+ * Without a baseline nothing extra is ever dropped (data-loss-free default for legacy callers).
+ * Through IPC `undefined` never survives the round trip, so absence is the deletion signal.
+ */
+function mergeEntryWithRetained(
+  draft: Record<string, unknown>,
+  retained: Record<string, unknown> | undefined,
+  baselineEntry: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {}
+  const draftClean = dropUndefined(draft)
+  if (retained && typeof retained === 'object') {
+    for (const [key, value] of Object.entries(retained)) {
+      if (baselineEntry && key in baselineEntry && !(key in draftClean)) continue
+      merged[key] = value
+    }
+  }
+  for (const [key, value] of Object.entries(draftClean)) {
+    merged[key] = value
+  }
+  return merged
+}
+
+/** Stable identity for union-merging model entries; id-less entries fall back to their content. */
+function modelEntryKey(model: unknown): string | null {
+  if (!model || typeof model !== 'object') return null
+  const id = (model as { id?: unknown }).id
+  if (typeof id === 'string' && id.trim()) return `id:${id.trim()}`
+  try {
+    return `raw:${JSON.stringify(model)}`
+  } catch {
+    return null
+  }
+}
+
 function mergeModelWithRetained(
   draft: PiModelDefinition,
   retainedById: Map<string, PiModelDefinition>,
+  baselineById: Map<string, Record<string, unknown>> | null,
 ): PiModelDefinition {
-  const retained = retainedById.get(draft.id.trim())
-  return retained ? { ...retained, ...draft } : draft
+  const key = modelEntryKey(draft)
+  const retained = key ? retainedById.get(key) : undefined
+  const baselineEntry = key ? baselineById?.get(key) : undefined
+  return mergeEntryWithRetained(
+    draft as unknown as Record<string, unknown>,
+    retained as unknown as Record<string, unknown> | undefined,
+    baselineEntry,
+  ) as unknown as PiModelDefinition
 }
 
-function mergeProviderWithRetained(draft: PiProviderConfig, retained: PiProviderConfig | undefined): PiProviderConfig {
-  const merged = retained ? { ...retained, ...draft } : draft
-  if (!draft.models || !retained?.models) return merged
-  const retainedById = new Map(retained.models.map((model) => [model.id, model]))
-  return { ...merged, models: draft.models.map((model) => mergeModelWithRetained(model, retainedById)) }
+function mergeProviderWithRetained(
+  draft: PiProviderConfig,
+  retained: PiProviderConfig | undefined,
+  baselineProvider?: Record<string, unknown>,
+): PiProviderConfig {
+  const merged = mergeEntryWithRetained(
+    draft as unknown as Record<string, unknown>,
+    retained as unknown as Record<string, unknown> | undefined,
+    baselineProvider,
+  ) as unknown as PiProviderConfig
+  if (!Array.isArray(draft.models)) return merged
+  const retainedModels = Array.isArray(retained?.models) ? retained.models : []
+  const baselineModels =
+    baselineProvider && Array.isArray((baselineProvider as { models?: unknown }).models)
+      ? ((baselineProvider as { models: unknown[] }).models as Record<string, unknown>[])
+      : null
+  const retainedById = new Map<string, PiModelDefinition>()
+  for (const model of retainedModels) {
+    const key = modelEntryKey(model)
+    if (key && !retainedById.has(key)) retainedById.set(key, model)
+  }
+  const baselineById = baselineModels
+    ? new Map<string, Record<string, unknown>>(
+        baselineModels
+          .map((model) => [modelEntryKey(model), model] as const)
+          .filter((pair): pair is readonly [string, Record<string, unknown>] => pair[0] !== null),
+      )
+    : null
+  const seen = new Set<string>()
+  const models: PiModelDefinition[] = draft.models.map((model) => {
+    const key = modelEntryKey(model)
+    if (key) seen.add(key)
+    return mergeModelWithRetained(model, retainedById, baselineById)
+  })
+  // Union with the on-disk list: models added outside the panel (pi CLI, manual edits) survive
+  // the panel's autosave. Only entries the user actually saw in the panel (baseline) and then
+  // removed count as deletions; without a baseline nothing is ever dropped.
+  for (const model of retainedModels) {
+    const key = modelEntryKey(model)
+    if (!key || seen.has(key)) continue
+    if (baselineById && baselineById.has(key)) continue
+    models.push(model)
+  }
+  return { ...merged, models }
 }
 
 function readRetainedModelsConfig(modelsPath: string): Record<string, unknown> | null {
@@ -191,19 +287,38 @@ function readRetainedModelsConfig(modelsPath: string): Record<string, unknown> |
   return asRecord(JSON.parse(stripJsonComments(readFileSync(modelsPath, 'utf-8'))))
 }
 
-export function mergeModelsConfigWithRetained(config: PiModelsConfig, retainedRoot: Record<string, unknown> | null): unknown {
+/**
+ * Merge the panel's draft with the on-disk document. `baseline` is the config the panel loaded
+ * (what the user actually saw); the diff baseline→draft marks intentional deletions.
+ * Everything present only on disk — providers/models/keys added by the pi CLI or manual edits —
+ * survives the write, so importing models outside the desktop no longer gets wiped by the
+ * panel's autosave. Without a baseline nothing extra is ever dropped.
+ */
+export function mergeModelsConfigWithRetained(
+  config: PiModelsConfig,
+  retainedRoot: Record<string, unknown> | null,
+  baseline?: PiModelsConfig | null,
+): unknown {
   const draft = normalizeDraftConfig(config)
   const retainedProviders = asRecord(retainedRoot?.providers)
   if (!retainedRoot || !retainedProviders) return draft
+  const baselineProviders = baseline && typeof baseline === 'object' ? asRecord(baseline.providers) : null
+  const mergedProviders: Record<string, unknown> = {}
+  for (const [key, provider] of Object.entries(retainedProviders)) {
+    if (baselineProviders && key in baselineProviders) continue
+    mergedProviders[key] = provider
+  }
+  for (const [key, provider] of Object.entries(draft.providers)) {
+    mergedProviders[key] = mergeProviderWithRetained(
+      provider,
+      asRecord(retainedProviders[key]) as PiProviderConfig | null ?? undefined,
+      baselineProviders ? (asRecord(baselineProviders[key]) ?? undefined) : undefined,
+    )
+  }
   return {
     ...retainedRoot,
     ...draft,
-    providers: Object.fromEntries(
-      Object.entries(draft.providers).map(([key, provider]) => [
-        key,
-        mergeProviderWithRetained(provider, asRecord(retainedProviders[key]) as PiProviderConfig | null ?? undefined),
-      ]),
-    ),
+    providers: mergedProviders,
   }
 }
 
@@ -221,6 +336,7 @@ export async function writeModelsConfigWithSdk(
   config: PiModelsConfig,
   sdk: unknown,
   agentDir: string,
+  baseline?: PiModelsConfig | null,
 ): Promise<{ ok: boolean; error?: string; path: string }> {
   const path = getModelsJsonPath(agentDir)
   let retainedRoot: Record<string, unknown> | null
@@ -233,7 +349,7 @@ export async function writeModelsConfigWithSdk(
       path,
     }
   }
-  const merged = mergeModelsConfigWithRetained(config, retainedRoot)
+  const merged = mergeModelsConfigWithRetained(config, retainedRoot, baseline)
   const { config: normalized, warnings } = normalizeModelsConfig(merged)
   if (warnings.length) {
     console.warn('[models.json] structure warnings:', warnings.join('; '))
@@ -252,10 +368,13 @@ export async function writeModelsConfigWithSdk(
   return { ok: true, path }
 }
 
-export async function writeModelsConfig(config: PiModelsConfig): Promise<{ ok: boolean; error?: string; path: string }> {
+export async function writeModelsConfig(
+  config: PiModelsConfig,
+  baseline?: PiModelsConfig | null,
+): Promise<{ ok: boolean; error?: string; path: string }> {
   const sdk = await loadPiSdk()
   const agentDir = resolveActiveAgentDir()
-  return writeModelsConfigWithSdk(config, sdk, agentDir)
+  return writeModelsConfigWithSdk(config, sdk, agentDir, baseline)
 }
 
 function resolveApiKeyForFetch(apiKey?: string): string | undefined {

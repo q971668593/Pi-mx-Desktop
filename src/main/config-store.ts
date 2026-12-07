@@ -1,10 +1,10 @@
 import Store from 'electron-store'
 import { DEFAULT_ALERT_SOUND_PRESET, DEFAULT_ALERT_SOUND_VOLUME, type AlertSoundPreset } from '@shared/alert-sound'
 import { DEFAULT_IMAGE_GEN_CONFIG } from '@shared/image-gen'
-import type { AsrConfig } from '@shared/asr-types'
 import type { BackgroundSettings } from '@shared/background'
 import type { CustomCssOverride, CustomTheme } from '@shared/custom-theme'
 import { DEFAULT_ICON_THEME, type IconTheme } from '@shared/icon-theme'
+import { DEFAULT_PROMPT_POLISH_CONFIG, type PromptPolishConfig } from '@shared/prompt-polish-types'
 import { DEFAULT_TIMELINE_MAX_AUTO_EXPANDED_TOOLS, DEFAULT_TIMELINE_VISIBLE_TURNS } from '@shared/timeline-settings'
 import { projectDisplayNameKey, uniqueWorkspacePaths, workspacePathsEqual } from '@shared/workspace-path'
 import { bindSecretStoreBacking } from './secret-store'
@@ -49,6 +49,8 @@ export interface StoreSchema {
   sessionTitleFollowsLatest: boolean
   /** 个人版提示词注入：写入 APPEND_SYSTEM.md 的标记块 */
   promptInject: PromptInjectConfig
+  /** Context-aware prompt polish preferences (stateless rewrite model, style, context toggle). */
+  promptPolish: PromptPolishConfig
   /** 界面语言（设置保存后写入） */
   language: 'zh' | 'en'
   /** 启动时打开上次项目 */
@@ -108,8 +110,6 @@ export interface StoreSchema {
   hiddenWorktrees: string[]
   /** 首次启动运行环境引导：done + 用户选的内置/全局 */
   runtimeOnboarding?: { done: boolean; mode: 'builtin' | 'global' | null }
-  /** 语音输入 ASR 配置 */
-  asrConfig: AsrConfig
   /** Agent 运行时：host = Windows 宿主，wsl = 在 WSL 发行版内运行 */
   agentRuntime: { mode: 'host' | 'wsl'; distro: string | null }
   /** Built-in browser: address-bar search engine. */
@@ -169,6 +169,7 @@ const store = new Store<StoreSchema>({
     rightPanelOrder: [],
     sessionTitleFollowsLatest: false,
     promptInject: { enabled: false, text: '', scope: 'global' },
+    promptPolish: { ...DEFAULT_PROMPT_POLISH_CONFIG },
     language: defaultAppLanguage(),
     autoOpenLastProject: true,
     autoCheckRegistryUpdates: true,
@@ -199,12 +200,6 @@ const store = new Store<StoreSchema>({
     sessionDisplayNames: {},
     projectDisplayNames: {},
     hiddenWorktrees: [],
-    asrConfig: {
-      provider: 'codex-asr-builtin',
-      language: 'auto',
-      timeoutMs: 120000,
-      builtinServePort: 18788,
-    } as AsrConfig,
     agentRuntime: { mode: 'host', distro: null },
     browserSearchEngine: 'bing',
     browserDownloader: 'auto',

@@ -9,9 +9,12 @@ import './lib/startup-toast-guard'
 import { ensureExtensionUIChannel } from './lib/extension-ui-channel'
 import { ensureAppUpdateNotify } from './lib/app-update-notify'
 import { ipcClient } from './lib/ipc-client'
+import { syncPinnedSessionsToMain } from './features/workspace/pinned-sessions'
 
 ensureExtensionUIChannel()
 ensureAppUpdateNotify()
+// 置顶集合先于任何会话列表推给主进程：自动归档靠它跳过用户显式置顶的对话。
+syncPinnedSessionsToMain()
 
 performance.mark('pi:boot-script')
 const App = React.lazy(() => import('./app/app'))

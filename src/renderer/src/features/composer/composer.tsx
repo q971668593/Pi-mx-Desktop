@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Send, Square, Upload, Plus } from '@renderer/components/icons'
+import { Send, Square, Upload, Plus, Sparkles, Loader2 } from '@renderer/components/icons'
+import { formatShortcut, readShortcutBindings } from '@renderer/lib/shortcut-bindings'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { usePaneSessionIdentity, usePaneSessionState } from '@renderer/stores/pane-session-context'
 import { sessionFilesEqual } from '@renderer/lib/session-file-key'
@@ -20,6 +21,9 @@ import { rememberImagePreviewDataUrl } from '@renderer/features/timeline/clipboa
 import type { StagedImage } from './attachments'
 import { ComposerModelStrip } from './composer-model-strip'
 import { ComposerToolsMenu } from './composer-tools-menu'
+import { ComposerPurgeToggle } from './composer-purge-toggle'
+import { ComposerPolishPreview, ComposerPolishUndoBanner } from './composer-polish-preview'
+import { usePromptPolish } from './use-prompt-polish'
 import { PromptSnippetsMenu } from './prompt-snippets-menu'
 import { ComposerMetricsInline } from './composer-metrics-inline'
 import { ComposerPendingQueue } from './composer-pending-queue'
@@ -31,8 +35,6 @@ import { useComposerInputHistory } from './use-composer-input-history'
 import { RichInput, syncRichInputEmpty } from './rich-input'
 import { hideAllDelayedTooltips } from './delayed-tooltip'
 import { ipcClient } from '@renderer/lib/ipc-client'
-import { useVoiceInput } from './use-voice-input'
-import { ComposerVoiceMicButton, ComposerVoiceInputOverlay } from './composer-voice-ui'
 import {
   applyLiveSnapshotToView,
   fetchWorkerLiveSnapshot,
@@ -57,6 +59,8 @@ import { ComposerAgentActivity } from './composer-agent-activity'
 import { isSubagentSessionPreview } from '@renderer/lib/subagent-session-preview'
 import { switchSessionInPlace } from '@renderer/lib/activate-workspace'
 import { hydrateSessionView } from '@renderer/lib/session-shell'
+import { useAdaptivePoll } from '@renderer/lib/use-adaptive-poll'
+import { onAppEvent } from '@renderer/lib/ipc-client'
 import {
   composerDraftContextKey,
   readTransientComposerDraft,
@@ -73,6 +77,17 @@ function prewarmWorkspaceWorker(workspace: string): void {
   prewarmedWorkspaces.add(workspace)
   void ipcClient.invoke('workspace.ensureWorker', { path: workspace }).catch(() => {
     prewarmedWorkspaces.delete(workspace)
+  })
+}
+
+function shouldPollSnapshot(historySessionFile: string | null | undefined): boolean {
+  if (!historySessionFile) return false
+  const s = useUIStore.getState()
+  if (s.historySessionFile !== historySessionFile) return false
+  return composerTurnActive({
+    historySessionFile: s.historySessionFile,
+    workerLiveSnapshot: s.workerLiveSnapshot,
+    sessionRuntimeRunning: s.sessionRuntimeRunning,
   })
 }
 
@@ -161,10 +176,6 @@ export function Composer() {
   const composerPrefillMode = usePaneSessionState((s) => s.composerPrefillMode)
   const setComposerPrefill = useUIStore((s) => s.setComposerPrefill)
   const metrics = useComposerMetrics()
-  const { voiceState, toggle: toggleVoice, holdStart, holdEnd, disabled: voiceDisabled } = useVoiceInput(canSendMessages, (spoken) => {
-    const el = editorRef.current
-    if (el) insertTextAtCursor(el, spoken)
-  })
 
   useEffect(() => {
     if (!isActive || !sessionPreview) return
@@ -184,14 +195,12 @@ export function Composer() {
     ),
   )
 
-  useEffect(() => {
-    if (!previewChildRunning || !historySessionFile) return
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return
-      void hydrateSessionView(historySessionFile, currentSessionId, undefined, { bindWorker: false, bypassCache: true })
-    }, 3500)
-    return () => window.clearInterval(timer)
-  }, [currentSessionId, historySessionFile, previewChildRunning])
+  // 预览子代理会话的全量水合：bypassCache 每次都重建整条时间线，是最贵的一类轮询。
+  // 阶梯退避——子代理长跑后期 8s 一档足够跟上，页面隐藏时调度器自停。
+  useAdaptivePoll(Boolean(previewChildRunning && historySessionFile), () => {
+    if (!historySessionFile) return
+    void hydrateSessionView(historySessionFile, currentSessionId, undefined, { bindWorker: false, bypassCache: true })
+  }, { fastMs: 3_500, slowMs: 8_000, quietMs: 0, escalateMs: 20_000 })
 
   const updateFromEditor = useCallback(() => {
     const el = editorRef.current
@@ -274,6 +283,7 @@ export function Composer() {
     [updateFromEditor],
   )
 
+  const polishOnSentOrClearedRef = useRef<(() => void) | null>(null)
   const clearEditor = useCallback(() => {
     const el = editorRef.current
     if (!el) return
@@ -282,6 +292,7 @@ export function Composer() {
     hideAllDelayedTooltips()
     setStagedImages([])
     rememberTransientComposerImages(draftContextKey, [])
+    polishOnSentOrClearedRef.current?.()
     updateFromEditor()
   }, [draftContextKey, updateFromEditor])
 
@@ -305,6 +316,23 @@ export function Composer() {
     [],
   )
 
+  const focusEditor = useCallback(() => editorRef.current?.focus(), [])
+  const timelineItems = usePaneSessionState((s) => s.timelineItems)
+  const promptPolish = usePromptPolish({
+    draftContextKey,
+    editorRevision,
+    canSendMessages: isActive && canSendMessages,
+    sessionModel: model || null,
+    sessionFile: historySessionFile,
+    workspaceId: currentWorkspace,
+    stagedImages,
+    timelineItems,
+    getCurrentSegments: currentSegments,
+    applySegments: applySegmentsChange,
+    focusEditor,
+  })
+  polishOnSentOrClearedRef.current = promptPolish.handleSentOrCleared
+
   const slash = useComposerSlash(
     text,
     isActive && canSendMessages,
@@ -318,7 +346,7 @@ export function Composer() {
     editorRef,
     revision: editorRevision,
     workspaceRoot: currentWorkspace,
-    enabled: isActive && canSendMessages && voiceState !== 'recording' && voiceState !== 'transcribing',
+    enabled: isActive && canSendMessages,
     onAccepted: updateFromEditor,
   })
 
@@ -405,49 +433,44 @@ export function Composer() {
     return () => window.removeEventListener('pi-desktop:composer-retry', onRetry)
   }, [isActive, canSendMessages, isRunning, showComposerStop, setContent, sendCurrent])
 
+  // 自适应轮询：事件在流时完全不探测（事件本身就是刷新信号），静默后按
+  // 2s → 10s 阶梯退避，页面隐藏即停。比裸 2s 定时器省掉绝大部分空转。
+  const turnPoll = useAdaptivePoll(Boolean(isActive && historySessionFile), () => {
+    if (!shouldPollSnapshot(historySessionFile)) return
+    const s = useUIStore.getState()
+    void fetchWorkerLiveSnapshot(s.currentWorkspace, historySessionFile)
+      .then((snap) => {
+        const now = useUIStore.getState()
+        if (!historySessionFile || now.historySessionFile !== historySessionFile) return
+        applyLiveSnapshotToView(historySessionFile, snap, now)
+      })
+      .catch(() => {})
+  }, { fastMs: 2_000, slowMs: 10_000, quietMs: 4_000, escalateMs: 30_000 })
+
+  // 流式事件到达 = 数据正在自己更新：喂给调度器让它知道“不需要轮询”，
+  // 事件一停它会在静默期过后自动恢复兜底探测。
   useEffect(() => {
     if (!isActive || !historySessionFile) return
-    let cancelled = false
-    let tick: number | null = null
-    const pull = () => {
-      if (typeof document !== 'undefined' && document.hidden) return
-      const s = useUIStore.getState()
-      // Drop stale polls after user switched sessions
-      if (s.historySessionFile !== historySessionFile) return
-      void fetchWorkerLiveSnapshot(s.currentWorkspace, historySessionFile)
-        .then((snap) => {
-          if (cancelled) return
-          const now = useUIStore.getState()
-          if (now.historySessionFile !== historySessionFile) return
-          applyLiveSnapshotToView(historySessionFile, snap, now)
-        })
-        .catch(() => {})
-    }
-    const shouldPoll = () => {
-      if (typeof document !== 'undefined' && document.hidden) return false
-      const s = useUIStore.getState()
-      if (s.historySessionFile !== historySessionFile) return false
-      return composerTurnActive({
-        historySessionFile: s.historySessionFile,
-        workerLiveSnapshot: s.workerLiveSnapshot,
-        sessionRuntimeRunning: s.sessionRuntimeRunning,
+    return onAppEvent((event) => {
+      if (event?.type !== 'run') return
+      const file = (event as { sessionFile?: string }).sessionFile
+      if (!file || !sessionFilesEqual(file, historySessionFile)) return
+      turnPoll.signalActivity()
+    })
+  }, [isActive, historySessionFile, turnPoll])
+
+  // 首次进入时如果回合已在进行，立即补一次（保持原行为：不等第一个间隔）。
+  useEffect(() => {
+    if (!isActive || !historySessionFile) return
+    if (!shouldPollSnapshot(historySessionFile)) return
+    const s = useUIStore.getState()
+    void fetchWorkerLiveSnapshot(s.currentWorkspace, historySessionFile)
+      .then((snap) => {
+        const now = useUIStore.getState()
+        if (!historySessionFile || now.historySessionFile !== historySessionFile) return
+        applyLiveSnapshotToView(historySessionFile, snap, now)
       })
-    }
-    // Initial pull only when this view might already be running (avoid racing open-session idle reset)
-    if (shouldPoll()) pull()
-    tick = window.setInterval(() => {
-      if (!shouldPoll()) return
-      pull()
-    }, 2000)
-    const onVisibility = () => {
-      if (!document.hidden && shouldPoll()) pull()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      cancelled = true
-      if (tick != null) window.clearInterval(tick)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
+      .catch(() => {})
   }, [isActive, currentSessionId, historySessionFile])
 
   useEffect(() => {
@@ -484,7 +507,7 @@ export function Composer() {
     isRunning,
     makeAdapter: makeComposerEditorAdapter,
     inputHistory,
-    setContent,
+    restoreQueue,
     clearEditor,
     refreshCommands: slash.refreshCommands,
     acceptCommand: slash.acceptCommand,
@@ -492,6 +515,16 @@ export function Composer() {
     sendCurrent,
     handleSend,
     runComposerAbort,
+    promptPolish: isActive && canSendMessages ? {
+      isOverlayOpen: promptPolish.isOverlayOpen,
+      isBusy: promptPolish.isBusy,
+      status: promptPolish.status,
+      trigger: promptPolish.triggerPolish,
+      cancel: promptPolish.cancelPolish,
+      dismiss: promptPolish.dismissPreview,
+      accept: promptPolish.acceptPolished,
+      tryInterceptUndoRedo: promptPolish.tryInterceptUndoRedo,
+    } : undefined,
   })
 
   const hasAttachments = attachments.length > 0
@@ -570,8 +603,6 @@ export function Composer() {
           sessionPreview && 'opacity-90',
           composerFocused && 'composer-shell-focused',
           isDragActive && 'border-dashed !border-primary/50',
-          voiceState === 'recording' && 'composer-shell--voice-recording',
-          voiceState === 'transcribing' && 'composer-shell--voice-transcribing',
         )}
       >
         <div
@@ -586,6 +617,31 @@ export function Composer() {
             <span className="text-[12px] font-medium">{t('composer:dropOverlay')}</span>
           </div>
         </div>
+        {isActive && canSendMessages && (
+          <>
+            <ComposerPolishPreview
+              status={promptPolish.status}
+              style={promptPolish.style}
+              resolvedModel={promptPolish.resolvedModel}
+              previewText={promptPolish.previewText}
+              analysisText={promptPolish.analysisText}
+              diffTokens={promptPolish.diffTokens}
+              showDiff={promptPolish.showDiff}
+              recoveredCount={promptPolish.recoveredAnchors.length}
+              errorMessage={promptPolish.errorMessage}
+              onToggleDiff={() => promptPolish.setShowDiff((visible) => !visible)}
+              onSelectStyle={(style) => void promptPolish.retryWithStyle(style)}
+              onAccept={promptPolish.acceptPolished}
+              onCancel={promptPolish.cancelPolish}
+              onDismiss={promptPolish.dismissPreview}
+              onRetry={() => void promptPolish.retryWithStyle(promptPolish.style)}
+            />
+            <ComposerPolishUndoBanner
+              visible={promptPolish.canUndoApplied && !promptPolish.isOverlayOpen}
+              onUndo={promptPolish.undoApplied}
+            />
+          </>
+        )}
         {hasAttachments && (
           <div className="composer-attachments-strip flex flex-wrap gap-1.5 border-b border-border/25 px-3.5 pb-2.5 pt-2.5">
             {attachments.map((a, index) => {
@@ -612,15 +668,6 @@ export function Composer() {
           </div>
         )}
         <div className="relative flex flex-col gap-1 px-2.5 pb-2 pt-2">
-          <ComposerVoiceInputOverlay
-            voiceState={voiceState}
-            active={
-              !showComposerStop &&
-              !text.trim() &&
-              !hasAttachments &&
-              (voiceState === 'recording' || voiceState === 'transcribing')
-            }
-          />
           <RichInput
             ref={editorRef}
             onKeyDown={handleKeyDown}
@@ -633,12 +680,11 @@ export function Composer() {
             }}
             onInput={() => {
               inputHistory.onUserEdit()
+              promptPolish.handleUserTypedInEditor()
               updateFromEditor()
             }}
             placeholder={
-              voiceState === 'recording' || voiceState === 'transcribing'
-                ? ''
-                : sessionPreview
+              sessionPreview
                   ? t('composer:subagentPreviewReadOnly')
                   : ephemeralSandboxDraft && !currentWorkspace
                     ? t('composer:firstMsgIsTitle')
@@ -646,7 +692,7 @@ export function Composer() {
                       ? t('composer:placeholder')
                       : t('composer:selectProjectFirst')
             }
-            disabled={!canSendMessages || voiceState === 'transcribing' || voiceState === 'recording'}
+            disabled={!canSendMessages}
           />
           <div className="composer-toolbar flex min-h-[30px] items-center gap-1.5">
             <button
@@ -681,6 +727,32 @@ export function Composer() {
             {canCompose && (
               <ComposerMetricsInline metrics={metrics} isRunning={showComposerStop || isRunning} />
             )}
+            {canSendMessages && <ComposerPurgeToggle sessionFile={historySessionFile} />}
+            {canSendMessages && promptPolish.config.buttonMode !== 'hidden' && (
+              <button
+                type="button"
+                data-pi-slot="composer-polish-btn"
+                data-polish-trigger=""
+                aria-busy={promptPolish.isBusy}
+                aria-pressed={promptPolish.isOverlayOpen}
+                disabled={!isActive || (!text.trim() && !hasAttachments && !promptPolish.isBusy)}
+                onClick={() => {
+                  if (promptPolish.isBusy) promptPolish.cancelPolish()
+                  else void promptPolish.triggerPolish()
+                }}
+                title={`${t('composer:polish.buttonTitle')} (${formatShortcut(readShortcutBindings().promptPolish)})`}
+                aria-label={t('composer:polish.buttonTitle')}
+                className={cn(
+                  'composer-toolbar-btn flex h-7 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-[11.5px] text-foreground-secondary/75 disabled:opacity-30',
+                  promptPolish.isOverlayOpen && 'bg-[var(--bg-hover)] text-foreground',
+                )}
+              >
+                {promptPolish.isBusy
+                  ? <Loader2 className="h-[14px] w-[14px] shrink-0 animate-spin" />
+                  : <Sparkles className="h-[14px] w-[14px] shrink-0" strokeWidth={1.9} />}
+                {promptPolish.config.buttonMode === 'full' && t('composer:polish.buttonShort')}
+              </button>
+            )}
             <div className="flex shrink-0 items-center gap-1.5">
               {(() => {
                 const hasContent = !!text.trim() || hasAttachments
@@ -707,18 +779,6 @@ export function Composer() {
               {(() => {
                 const hasContent = !!text.trim() || hasAttachments
                 if (showComposerStop && !hasContent) return null
-                const voicePrimary = !showComposerStop && !hasContent
-                if (voicePrimary) {
-                  return (
-                    <ComposerVoiceMicButton
-                      voiceState={voiceState}
-                      disabled={voiceDisabled}
-                      onClick={toggleVoice}
-                      onHoldStart={holdStart}
-                      onHoldEnd={holdEnd}
-                    />
-                  )
-                }
                 return (
                   <button
                     type="button"

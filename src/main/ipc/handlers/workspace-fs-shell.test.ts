@@ -3,12 +3,12 @@ import { shell } from 'electron'
 import { registerWorkspaceFsHandlers } from './workspace-fs'
 
 const mocks = vi.hoisted(() => ({
-  handlers: new Map<string, (req: { path: string }) => Promise<unknown>>(),
+  handlers: new Map<string, (req: { path?: string; workspaceRoot?: string; relativePath?: string }) => Promise<unknown>>(),
   runtime: { mode: 'wsl', distro: 'Ubuntu' },
 }))
 vi.mock('electron', () => ({ shell: { openPath: vi.fn(), showItemInFolder: vi.fn(), trashItem: vi.fn() } }))
 vi.mock('../registry', () => ({
-  registerHandlerWithSchema: (name: string, _schema: unknown, handler: (req: { path: string }) => Promise<unknown>) => mocks.handlers.set(name, handler),
+  registerHandlerWithSchema: (name: string, _schema: unknown, handler: (req: { path?: string; workspaceRoot?: string; relativePath?: string }) => Promise<unknown>) => mocks.handlers.set(name, handler),
 }))
 vi.mock('../../wsl/runtime-config', () => ({ getAgentRuntimeConfig: () => mocks.runtime }))
 
@@ -32,6 +32,28 @@ describe('workspace shell file operations', () => {
     await mocks.handlers.get('ipc:shell.showItemInFolder')!({ path })
     expect(shell.openPath).toHaveBeenCalledWith(expected)
     expect(shell.showItemInFolder).toHaveBeenCalledWith(expected)
+  })
+
+  it('reads office documents within the size and workspace limits', async () => {
+    const { mkdir, mkdtemp, writeFile, truncate, rm } = await import('node:fs/promises')
+    const { join, resolve } = await import('node:path')
+    mocks.runtime.mode = 'host'
+    const parent = resolve('.文档/AI产物/验证/upstream-port')
+    await mkdir(parent, { recursive: true })
+    const workspaceRoot = await mkdtemp(join(parent, 'office-read-'))
+    const read = (path: string) => mocks.handlers.get('ipc:shell.readBinaryPreview')!({ workspaceRoot, path })
+    try {
+      await writeFile(join(workspaceRoot, 'valid.PDF'), '%PDF')
+      await writeFile(join(workspaceRoot, 'large.docx'), '')
+      await truncate(join(workspaceRoot, 'large.docx'), 8 * 1024 * 1024 + 1)
+      await expect(read('valid.PDF')).resolves.toEqual({ ok: true, bytes: Uint8Array.from([37, 80, 68, 70]) })
+      await expect(read('large.docx')).resolves.toEqual({ ok: false, error: 'too_large' })
+      await expect(read('missing.pdf')).resolves.toEqual({ ok: false, error: 'not_found' })
+      await expect(read('legacy.doc')).resolves.toEqual({ ok: false, error: 'unsupported_type' })
+      await expect(read('../outside.pdf')).resolves.toMatchObject({ ok: false })
+    } finally {
+      await rm(workspaceRoot, { recursive: true, force: true })
+    }
   })
 
   it('surfaces shell failures instead of reporting success', async () => {

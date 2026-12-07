@@ -46,7 +46,9 @@ vi.mock('@renderer/lib/session-worker-sync', () => ({
 import {
   applyComposerDisplayMeta,
   applyWorkerBoundModelDisplay,
+  commitSessionDisplayMeta,
   forgetSessionDisplayMeta,
+  getDisplayMetaGeneration,
   notifyModelFallback,
 } from '../session-display-meta'
 
@@ -334,6 +336,20 @@ describe('session-display-meta model authority', () => {
       thinkingLevel: 'high',
     })
     expect(toastWarning).toHaveBeenCalled()
+  })
+
+  it('ignores a pre-switch bind after newer model metadata has committed', () => {
+    const expectedGeneration = getDisplayMetaGeneration()
+    const sessionFile = '/proj/sessions/a.jsonl'
+    commitSessionDisplayMeta(sessionFile, { model: 'CloseAI/new-model' })
+
+    applyWorkerBoundModelDisplay(
+      { model: 'CloseAI/old-model', thinkingLevel: 'low' },
+      { sessionFile, expectedGeneration },
+    )
+
+    expect(setRunState).not.toHaveBeenCalled()
+    expect(setSessionRunState).not.toHaveBeenCalledWith(sessionFile, { model: 'CloseAI/old-model', thinkingLevel: 'low' })
   })
 
   it('notifyModelFallback ignores empty', () => {

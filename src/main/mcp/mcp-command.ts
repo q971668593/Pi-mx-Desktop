@@ -58,7 +58,13 @@ export function explainMissingCommands(
     servers: report.servers.map((server) => {
       if (server.state !== 'failed') return server
       const command = byName.get(server.name)?.command
-      if (typeof command !== 'string' || resolves(command)) return server
+      if (typeof command !== 'string') return server
+      // pi 1.8 起内嵌参数（"npx -y foo" 这种整串）被当成一个可执行文件名引用，必然失败——
+      // 这时 ENOENT 的措辞是误导，直接告诉用户拆分方式。
+      if (/\s/.test(command.trim())) {
+        return { ...server, error: `command must not embed arguments since pi 1.8 — split "${command}" into command + args` }
+      }
+      if (resolves(command)) return server
       return { ...server, error: `Command not found (ENOENT): ${command}` }
     }),
   }

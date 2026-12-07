@@ -159,6 +159,9 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
     if (!draft || !baseline || parseError || modelsSavingRef.current) return
     if (configEqual(draft, baseline)) return
     const targetDraft = cloneConfig(draft)
+    // Snapshot the baseline with the draft: the main process diffs them to tell user deletions
+    // apart from external additions (pi CLI / manual models.json edits), which must survive.
+    const targetBaseline = cloneConfig(baseline)
     const targetSig = JSON.stringify(targetDraft)
     if (lastFailedSigRef.current === targetSig) return
 
@@ -167,7 +170,7 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
       modelsSavingRef.current = true
       setModelsAutoSave('saving')
       void saveModelsConfigDraft(targetDraft, {
-        setConfig: (config) => ipcClient.invoke('pi.models.set', { config }),
+        setConfig: (config) => ipcClient.invoke('pi.models.set', { config, baseline: targetBaseline }),
         onWritten: invalidateAvailableModels,
         reload: async () => {
           const res = await ipcClient.invoke('pi.models.get', {})
@@ -233,6 +236,14 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
       void saveModelsConfigDraft(latestDraft, {
         setConfig: (config) => ipcClient.invoke('pi.models.set', { config }),
         onWritten: invalidateAvailableModels,
+        reload: async () => {
+          const res = await ipcClient.invoke('pi.models.get', {}).catch(() => null)
+          if (res?.config) {
+            const normalized = cloneConfig(res.config)
+            if (JSON.stringify(currentConfig.current.draft) === targetSig) setDraft(cloneConfig(res.config))
+            setBaseline(normalized)
+          }
+        },
       })
         .then(() => prefetchAvailableModels())
         .catch(() => {})
@@ -256,8 +267,17 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
     return byProvider
   }, [settingsModels])
 
+  // 下线的 SDK 订阅入口：`openai`（非 API Key 的 SDK 托管条目后端已过滤），
+  // 前端再兜底一道，避免缓存快照里残留的旧条目继续展示。只保留 `openai-codex`。
   const sdkProviderIds = useMemo(
-    () => Object.keys(sdkModelsByProvider).sort((a, b) => a.localeCompare(b)),
+    () =>
+      Object.keys(sdkModelsByProvider)
+        .filter((id) => {
+          if (id !== 'openai') return true
+          const list = sdkModelsByProvider[id] ?? []
+          return list.some((m) => m.managedBy !== 'active-sdk' || m.auth?.type === 'api_key')
+        })
+        .sort((a, b) => a.localeCompare(b)),
     [sdkModelsByProvider],
   )
 
@@ -640,7 +660,7 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
         const snapshot = await ipcClient.invoke('model.list', { scope: 'settings' })
         const list = snapshot?.models || []
         setSettingsModels(list)
-        const count = list.filter((m) => m.provider === pid).length
+        const count = list.filter((m: { provider?: string }) => m.provider === pid).length
         toast.success(t('models.workbench.reloadedSubscriptionModels', { provider: pid, count }))
       })
       .catch((e: unknown) => toast.error(e instanceof Error ? e.message : String(e)))

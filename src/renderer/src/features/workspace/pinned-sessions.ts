@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { ipcClient } from '@renderer/lib/ipc-client'
 import { normalizeSessionFileKey } from '@renderer/lib/session-file-key'
 import { selectSessionAttention, type SessionAttention } from '@renderer/lib/session-attention'
 import type { SessionNode } from './project-session-tree'
@@ -26,6 +27,15 @@ function readStoredPins(): Set<string> {
 
 let cachedPins: Set<string> = readStoredPins()
 
+/**
+ * 把本机置顶集合全量推给主进程：自动归档据此跳过置顶会话。
+ * 开机时由 main.tsx 调一次（先于任何 session.list），之后每次变动在 commitPins 里推。
+ * 失败静默——pin 保护是尽力而为，最坏情况是超期会话被归档，用户可从归档里一键还原。
+ */
+export function syncPinnedSessionsToMain(): void {
+  void ipcClient.invoke('session.pins.sync', { keys: [...cachedPins] }).catch(() => {})
+}
+
 function commitPins(next: Set<string>): void {
   cachedPins = next
   try {
@@ -36,6 +46,7 @@ function commitPins(next: Set<string>): void {
     /* ignore storage quota errors */
   }
   for (const listener of listeners) listener()
+  syncPinnedSessionsToMain()
 }
 
 export function reloadPinnedSessions(): void {
@@ -77,7 +88,7 @@ export function matchesAttentionFilter(
   liveChildRunning = false,
 ): boolean {
   if (filter === 'all') return true
-  if (filter === 'running') return attention === 'working' || liveChildRunning
+  if (filter === 'running') return attention === 'working' || attention === 'waiting' || liveChildRunning
   return attention === 'needs-you' || attention === 'done'
 }
 
@@ -103,8 +114,9 @@ export function filterNodesByStatus(
 const ATTENTION_PRIORITY: Record<SessionAttention, number> = {
   'idle': 0,
   'done': 1,
-  'working': 2,
-  'needs-you': 3,
+  'waiting': 2,
+  'working': 3,
+  'needs-you': 4,
 }
 
 /** Aggregates the highest-priority attention state across a project's sessions. */

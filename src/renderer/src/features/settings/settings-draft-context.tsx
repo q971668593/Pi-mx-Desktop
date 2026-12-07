@@ -25,13 +25,11 @@ import {
   type ThemeChoice,
   type LanguageChoice,
 } from '@renderer/features/settings/settings-draft'
-import type { AsrConfig } from '@shared/asr-types'
 import { normalizeAlertSoundVolume, type AlertSoundPreset } from '@shared/alert-sound'
 import type { CompletionDeliveryMode, CompletionPreviewMode } from '@shared/completion-preview'
 import type { IconTheme } from '@shared/icon-theme'
 import type { CustomCssOverride, CustomTheme } from '@shared/custom-theme'
 import { normalizeTimelineMaxAutoExpandedTools, normalizeTimelineVisibleTurns } from '@shared/timeline-settings'
-import { setAsrConfigPreview } from '@renderer/lib/asr-config-effective'
 import {
   defaultRightPanelPrefsForCatalog,
   normalizeRightPanelOrder,
@@ -91,7 +89,6 @@ type SettingsDraftContextValue = {
   reorderRightPanels: (fromId: string, toIndex: number) => void
   resetRightPanelsToDefault: () => void
   refreshRightPanelCatalog: () => Promise<void>
-  setAsrConfig: (patch: Partial<AsrConfig>) => void
   discard: () => Promise<void>
   save: () => Promise<boolean>
 }
@@ -160,7 +157,6 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
       baselineSigRef.current = sig
       setBaselineSig(sig)
       setAutoSaveFailed(false)
-      setAsrConfigPreview(d.asrConfig)
       // Re-apply disk theme so the selected option matches the document (preview only on patch/discard/save otherwise).
       previewDraftUi(d, i18nRef.current)
       useUIStore.getState().setTheme(d.theme)
@@ -191,11 +187,10 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
         const d = draftRef.current
         if (!d) return
         if (draftSignature(d) === baselineSigRef.current) return
-        const savedAsr = await commitSettingsDraft(d, i18nRef.current, baselineDraftRef.current)
-        const committed = { ...d, asrConfig: savedAsr }
+        await commitSettingsDraft(d, i18nRef.current, baselineDraftRef.current)
+        const committed = { ...d }
         baselineDraftRef.current = committed
-        setDraft((prev) => (prev ? { ...prev, asrConfig: savedAsr } : prev))
-        setAsrConfigPreview(savedAsr)
+        setDraft((prev) => (prev ? { ...prev } : prev))
         const sig = draftSignature(committed)
         baselineSigRef.current = sig
         setBaselineSig(sig)
@@ -226,8 +221,6 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
       if (!prev) return prev
       const next = fn(prev)
       previewDraftUi(next, i18nRef.current)
-      setAsrConfigPreview(next.asrConfig)
-      window.dispatchEvent(new CustomEvent('pi-desktop:asr-config-preview', { detail: next.asrConfig }))
       return next
     })
     notifySettingsDirtyChanged()
@@ -248,8 +241,6 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
     setAutoSaveFailed(false)
     setAutoSaveStatus('idle')
     previewDraftUi(d, i18nRef.current)
-    setAsrConfigPreview(d.asrConfig)
-    window.dispatchEvent(new CustomEvent('pi-desktop:asr-config-preview', { detail: d.asrConfig }))
     useUIStore.getState().applyRightPanelRuntime(d.rightPanelCatalog, d.rightPanelPrefs, d.rightPanelOrder)
     notifySettingsDirtyChanged()
   }, [])
@@ -271,15 +262,12 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
       await commitAllSettingsSlices()
       const d = draftRef.current
       if (d) {
-        // Prefer signature of the committed draft (commit mutates asrConfig in place).
         baselineDraftRef.current = d
         const sig = draftSignature(d)
         baselineSigRef.current = sig
         draftDirtyRef.current = false
         setBaselineSig(sig)
         setDraft({ ...d })
-        setAsrConfigPreview(d.asrConfig)
-        window.dispatchEvent(new CustomEvent('pi-desktop:asr-config-preview', { detail: d.asrConfig }))
       }
       setAutoSaveFailed(false)
       setSliceDirtyTick((n) => n + 1)
@@ -312,24 +300,17 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
       autoSavingRef.current = true
       setAutoSaveStatus('saving')
       void commitSettingsDraft(targetDraft, i18nRef.current, prevBaseline)
-        .then((savedAsr) => {
-          const asrChanged =
-            JSON.stringify(targetDraft.asrConfig) !== JSON.stringify(savedAsr)
+        .then(() => {
           const latest = draftRef.current
           const unchangedDuringSave = latest && draftSignature(latest) === targetSig
-          const committedSnap = { ...targetDraft, asrConfig: savedAsr }
+          const committedSnap = { ...targetDraft }
           baselineDraftRef.current = committedSnap
           const committedSig = draftSignature(committedSnap)
           baselineSigRef.current = committedSig
           setBaselineSig(committedSig)
           if (unchangedDuringSave) {
-            if (asrChanged) {
-              setDraft((prev) => (prev ? { ...prev, asrConfig: savedAsr } : prev))
-            }
-            setAsrConfigPreview(savedAsr)
             draftDirtyRef.current = false
           }
-          window.dispatchEvent(new Event('pi-desktop:asr-config-saved'))
           setAutoSaveStatus('saved')
           if (autoSaveHideTimerRef.current !== null) {
             window.clearTimeout(autoSaveHideTimerRef.current)
@@ -485,8 +466,6 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
           rightPanelPrefs: defaultRightPanelPrefsForCatalog(d.rightPanelCatalog, []),
           rightPanelOrder: normalizeRightPanelOrder([], d.rightPanelCatalog),
         })),
-      setAsrConfig: (p: Partial<AsrConfig>) =>
-        patch((d) => ({ ...d, asrConfig: { ...d.asrConfig, ...p } })),
       refreshRightPanelCatalog,
       discard: discardAll,
       save,

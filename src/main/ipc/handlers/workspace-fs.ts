@@ -2,17 +2,20 @@ import { open, stat } from 'node:fs/promises'
 import { extname } from 'path'
 import { shell } from 'electron'
 import log from 'electron-log'
-import { workspaceFsCopyFile, workspaceFsCreate, workspaceFsListDir, workspaceFsReadText, workspaceFsRename, workspaceFsTrash, workspaceFsWriteText } from '../../workspace-fs'
+import { resolvePathUnderWorkspace, workspaceFsCopyFile, workspaceFsCreate, workspaceFsListDir, workspaceFsReadText, workspaceFsRename, workspaceFsTrash, workspaceFsWriteText } from '../../workspace-fs'
 import { resolveActionableImage } from '../../image-file-access'
 import { locateWorkspaceFile } from '../../workspace-file-locate'
 import { invalidateWorkspaceFileSearchIndex, primeWorkspaceFileSearchIndex, workspaceFsResolveFileNames, workspaceFsSearch } from '../../workspace-file-search'
 import { registerHandler, registerHandlerWithSchema } from '../registry'
 import { decideShellOpenAction } from '../../shell-open-safety'
 import { wslPathToWindows } from '@shared/wsl-path'
+import { isSshWindowsPath } from '../../ssh/ssh-exec'
+import { sessionPreviewProcess } from '../../session-preview-process'
 import { getAgentRuntimeConfig } from '../../wsl/runtime-config'
 import {
   shellOpenPathSchema,
   shellReadImagePreviewSchema,
+  shellReadBinaryPreviewSchema,
   shellShowItemSchema,
   workspaceFsListDirSchema,
   workspaceFsResolveFileNamesSchema,
@@ -27,6 +30,15 @@ import {
 } from '../schemas'
 
 const IMAGE_PREVIEW_MAX_BYTES = 8 * 1024 * 1024
+
+/** 办公文档预览（PDF/Word）比图片大得多，给独立上限；超限回落“在系统中打开”。 */
+const BINARY_PREVIEW_MAX_BYTES = 32 * 1024 * 1024
+
+/** 二进制预览白名单：只允许明确支持预览的办公文档类型，防止被当成任意文件读取通道。 */
+const BINARY_PREVIEW_MIME: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+}
 
 /** WebP/AVIF/BMP 这些浏览器能直接画，但必须给对 MIME：octet-stream 的 data URL 不会渲染。 */
 const IMAGE_PREVIEW_MIME: Record<string, string> = {
@@ -101,6 +113,14 @@ export function registerWorkspaceFsHandlers(): void {
   })
 
   registerHandlerWithSchema('ipc:workspace.fs.listDir', workspaceFsListDirSchema, async (req) => {
+    // SSH 接线：远程工作区路径在本地不存在，走 WSL/SSH 预览进程的 remoteFs
+    if (isSshWindowsPath(req.workspaceRoot)) {
+      return sessionPreviewProcess.remoteFs('fs.listDir', {
+        workspaceRoot: req.workspaceRoot,
+        path: req.path != null ? req.path : '.',
+        includeDotfiles: req.includeDotfiles === true,
+      })
+    }
     if (!req.path || req.path === '.') void primeWorkspaceFileSearchIndex(req.workspaceRoot)
     return workspaceFsListDir({
       workspaceRoot: req.workspaceRoot,
@@ -110,6 +130,13 @@ export function registerWorkspaceFsHandlers(): void {
   })
 
   registerHandlerWithSchema('ipc:workspace.fs.search', workspaceFsSearchSchema, async (req) => {
+    if (isSshWindowsPath(req.workspaceRoot)) {
+      return sessionPreviewProcess.remoteFs('fs.search', {
+        workspaceRoot: req.workspaceRoot,
+        query: req.query,
+        maxResults: req.maxResults,
+      })
+    }
     return workspaceFsSearch(req)
   })
 
@@ -118,6 +145,13 @@ export function registerWorkspaceFsHandlers(): void {
   })
 
   registerHandlerWithSchema('ipc:workspace.fs.readText', workspaceFsReadTextSchema, async (req) => {
+    if (isSshWindowsPath(req.workspaceRoot)) {
+      return sessionPreviewProcess.remoteFs('fs.readText', {
+        workspaceRoot: req.workspaceRoot,
+        path: req.path,
+        maxBytes: req.maxBytes,
+      })
+    }
     return workspaceFsReadText({
       workspaceRoot: req.workspaceRoot,
       path: req.path,
@@ -130,6 +164,13 @@ export function registerWorkspaceFsHandlers(): void {
   })
 
   registerHandlerWithSchema('ipc:workspace.fs.rename', workspaceFsRenameSchema, async (req) => {
+    if (isSshWindowsPath(req.workspaceRoot)) {
+      return sessionPreviewProcess.remoteFs('fs.rename', {
+        workspaceRoot: req.workspaceRoot,
+        relativePath: req.relativePath,
+        newName: req.newName,
+      })
+    }
     const result = await workspaceFsRename({
       workspaceRoot: req.workspaceRoot,
       relativePath: req.relativePath,
@@ -149,6 +190,13 @@ export function registerWorkspaceFsHandlers(): void {
   })
 
   registerHandlerWithSchema('ipc:workspace.fs.create', workspaceFsCreateSchema, async (req) => {
+    if (isSshWindowsPath(req.workspaceRoot)) {
+      return sessionPreviewProcess.remoteFs('fs.create', {
+        workspaceRoot: req.workspaceRoot,
+        relativePath: req.relativePath,
+        isDirectory: req.isDirectory === true,
+      })
+    }
     const result = await workspaceFsCreate({
       workspaceRoot: req.workspaceRoot,
       relativePath: req.relativePath,
@@ -192,6 +240,25 @@ export function registerWorkspaceFsHandlers(): void {
       return { ok: true, dataUrl, mimeType: mime, path: p }
     } catch (e) {
       return { ok: false, error: String(e) }
+    }
+  })
+
+  registerHandlerWithSchema('ipc:shell.readBinaryPreview', shellReadBinaryPreviewSchema, async (req) => {
+    if (isSshWindowsPath(req.workspaceRoot)) return { ok: false, error: 'remote_unsupported' }
+    const ext = extname(req.path).toLowerCase()
+    if (!Object.hasOwn(BINARY_PREVIEW_MIME, ext)) return { ok: false, error: 'unsupported_type' }
+    const maxBytes = ext === '.docx' ? 8 * 1024 * 1024 : BINARY_PREVIEW_MAX_BYTES
+    try {
+      const resolved = await resolvePathUnderWorkspace(shellPath(req.workspaceRoot), req.path)
+      if (!resolved.ok) return { ok: false, error: resolved.error }
+      const st = await stat(resolved.abs).catch(() => null)
+      if (!st || !st.isFile()) return { ok: false, error: 'not_found' }
+      if (st.size > maxBytes) return { ok: false, error: 'too_large' }
+      const buf = await readBoundedFile(resolved.abs, maxBytes)
+      if (!buf) return { ok: false, error: 'too_large' }
+      return { ok: true, bytes: Uint8Array.from(buf) }
+    } catch {
+      return { ok: false, error: 'read_failed' }
     }
   })
 }

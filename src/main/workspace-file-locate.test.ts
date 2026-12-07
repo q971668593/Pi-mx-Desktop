@@ -56,4 +56,14 @@ describe('locateWorkspaceFile', () => {
   it('returns null when nothing matches', async () => {
     expect(await locateWorkspaceFile(root, 'honors/missing.webp', { preferSuffix: true })).toBeNull()
   })
+
+  it('recovers mangled POSIX-style refs from the old extractor by stripping the leading slash', async () => {
+    // 历史会话里可能有旧提取器截出的残缺引用（`/images/honors/honor-1.webp`，丢了前面的目录）：
+    // 盘根必然不存在，剥掉开头斜杠按路径尾巴找回。
+    mkdirSync(join(root, '.docs', 'images', 'honors'), { recursive: true })
+    const found = await locateWorkspaceFile(root, '/public/images/honors/honor-1.webp', { preferSuffix: true })
+    expect(found?.replace(/\\/g, '/')).toMatch(/web\/public\/images\/honors\/honor-1\.webp$/)
+    // 驱动器/UNC 绝对路径不属于这个兑底：跨项目的真实绝对路径不在工作区里按名字猜
+    expect(await locateWorkspaceFile(root, 'C:\\nope\\honor-1.webp', { preferSuffix: true })).toBeNull()
+  })
 })

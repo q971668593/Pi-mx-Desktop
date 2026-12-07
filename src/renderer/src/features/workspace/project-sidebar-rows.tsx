@@ -7,7 +7,7 @@ import { activateWorkspace, switchSessionInPlace } from '@renderer/lib/activate-
 import { guardSessionSwitch } from '@renderer/lib/session-switch-guard'
 import { SidebarAnimatedCollapse } from '@renderer/components/ui/sidebar-animated-collapse'
 import { useUIStore } from '@renderer/stores/ui-store'
-import { sessionFilesEqual } from '@renderer/lib/session-file-key'
+import { normalizeSessionFileKey, sessionFilesEqual } from '@renderer/lib/session-file-key'
 import { workspacePathKey, workspacePathsEqual } from '@shared/workspace-path'
 import { buildSessionTree, filterSessionTree, type SessionNode, type SessionChildGroup } from './project-session-tree'
 import { openSubagentSessionPreview } from '@renderer/lib/subagent-session-navigation'
@@ -55,6 +55,9 @@ function relativeSessionTime(
   return t('common:sidebar.timeDays', { count: Math.floor(hours / 24) })
 }
 
+/** 项目下默认只加载最近几条对话；超出的折进「显示更多」。置顶的永远显示，不占名额。 */
+export const SIDEBAR_SESSION_PAGE_SIZE = 10
+
 export function ProjectSessionTree({
   workspacePath,
   projectSessions,
@@ -80,6 +83,7 @@ export function ProjectSessionTree({
 }) {
   const { t } = useTranslation()
   const sessionAttention = useUIStore((st) => st.sessionAttention)
+  const sessionDelegatesWaiting = useUIStore((st) => st.sessionDelegatesWaiting)
   const pinnedSessions = usePinnedSessions()
   const historySessionFile = useUIStore((st) => st.historySessionFile)
   const subagentSessionGroup = useUIStore((st) => st.subagentSessionGroup)
@@ -122,6 +126,21 @@ export function ProjectSessionTree({
     const queried = filterSessionTree(tree.roots, searchQuery)
     return filterNodesByStatus(queried, sessionAttention ?? {}, statusFilter)
   }, [tree, searchQuery, sessionAttention, statusFilter])
+  // 分页：默认只显示最近 SIDEBAR_SESSION_PAGE_SIZE 条；搜索/状态过滤时全量显示，不然找不到东西。
+  const [extraPages, setExtraPages] = useState(0)
+  const pagingActive = !searchQuery.trim() && statusFilter === 'all'
+  const sortedRoots = useMemo(() => sortNodes(visibleRoots), [visibleRoots, pinnedSessions])
+  const rootPage = useMemo(() => {
+    if (!pagingActive) return { shown: sortedRoots, hidden: 0 }
+    const pinned: SessionNode[] = []
+    const unpinned: SessionNode[] = []
+    for (const node of sortedRoots) {
+      if (isSessionPinned(pinnedSessions, node.session.sessionFile)) pinned.push(node)
+      else unpinned.push(node)
+    }
+    const limit = SIDEBAR_SESSION_PAGE_SIZE * (1 + extraPages)
+    return { shown: [...pinned, ...unpinned.slice(0, limit)], hidden: Math.max(0, unpinned.length - limit) }
+  }, [sortedRoots, pinnedSessions, pagingActive, extraPages])
   const { sessionsByFile, forksBySource } = useMemo(() => {
     const byFile = new Map<string, SessionItem>()
     const forks = new Map<string, SessionMenuFork[]>()
@@ -170,6 +189,30 @@ export function ProjectSessionTree({
     })
   }, [tree])
 
+  // 打开一个排在分页外的旧会话（比如从历史/通知点进来）时，自动扩容到能看见它，
+  // 不能让它明明开着却在侧栏消失。
+  useEffect(() => {
+    if (!pagingActive || !selectedKey || rootPage.hidden === 0) return
+    let node = tree.byKey.get(selectedKey)
+    if (!node) {
+      node = [...tree.byKey.values()].find((n) => n.liveChildren.some(
+        (child) => workspacePathKey(child.sessionFile) === selectedKey,
+      ))
+    }
+    if (!node) return
+    let root: SessionNode = node
+    while (root.parentKey) {
+      const parent = tree.byKey.get(root.parentKey)
+      if (!parent) break
+      root = parent
+    }
+    const unpinned = sortedRoots.filter((n) => !isSessionPinned(pinnedSessions, n.session.sessionFile))
+    const index = unpinned.findIndex((n) => n.key === root.key)
+    if (index < 0) return
+    const neededPages = Math.ceil((index + 1) / SIDEBAR_SESSION_PAGE_SIZE) - 1
+    if (neededPages > extraPages) setExtraPages(neededPages)
+  }, [selectedKey, tree, sortedRoots, pinnedSessions, pagingActive, extraPages, rootPage.hidden])
+
   const openParentSession = (session: SessionItem) => {
     guardSessionSwitch(() => {
       if (workspacePathsEqual(workspacePath, currentWorkspace)) {
@@ -194,6 +237,7 @@ export function ProjectSessionTree({
     const expanded = !!searchQuery.trim() || statusFilter !== 'all' || expandedSessionFiles.has(node.key)
     const ownAttention = selectSessionAttention(sessionFile, sessionAttention)
     const attention = node.liveChild?.state === 'running' && ownAttention === 'idle' ? 'working' : ownAttention
+    const waitingCount = sessionDelegatesWaiting[normalizeSessionFileKey(sessionFile)] ?? (sessionFile ? sessionDelegatesWaiting[sessionFile] : undefined) ?? 0
     const forkSource = s.forkedFromSessionFile ? sessionsByFile.get(workspacePathKey(s.forkedFromSessionFile)) : undefined
     const forkSourceTitle = s.forkedFromSessionFile
       ? forkSource?.title || forkSource?.sessionId.slice(0, 8) || t('common:sidebar.forkSourceMissing')
@@ -309,14 +353,17 @@ export function ProjectSessionTree({
             <SessionAttentionDot
               attention={attention}
               className="ml-0.5"
+              count={attention === 'waiting' ? waitingCount : undefined}
               title={
                 attention === 'needs-you'
                   ? t('common:attention.needsYou')
-                  : attention === 'done'
-                    ? t('common:attention.done')
-                    : attention === 'working'
-                      ? t('common:app.status.running')
-                      : undefined
+                  : attention === 'waiting'
+                    ? t('common:attention.waiting', { count: waitingCount })
+                    : attention === 'done'
+                      ? t('common:attention.done')
+                      : attention === 'working'
+                        ? t('common:app.status.running')
+                        : undefined
               }
             />
           </button>
@@ -437,7 +484,20 @@ export function ProjectSessionTree({
         <p className="px-2 py-2 text-[12px] text-foreground-secondary/80">{t('common:loading')}</p>
       ) : visibleRoots.length === 0 ? (
         !error && !pendingNew && <p className="px-2 py-2 text-[12px] text-foreground-secondary/80">{t('common:sidebar.noSessions')}</p>
-      ) : sortNodes(visibleRoots).map((node) => renderSession(node))}
+      ) : (
+        <>
+          {rootPage.shown.map((node) => renderSession(node))}
+          {rootPage.hidden > 0 ? (
+            <button
+              type="button"
+              className="nav-row sidebar-session-row sidebar-show-more mt-0.5 flex min-h-[30px] w-full items-center justify-center rounded-md px-2 text-[12px] text-foreground-secondary hover:text-foreground"
+              onClick={() => setExtraPages((pages) => pages + 1)}
+            >
+              {t('common:sidebar.showMoreSessions', { count: rootPage.hidden })}
+            </button>
+          ) : null}
+        </>
+      )}
     </div>
   )
 }
@@ -554,6 +614,8 @@ export function SandboxDialogRow({
 }) {
   const { t } = useTranslation()
   const attention = useUIStore((state) => selectSessionAttention(box.sessionFile, state.sessionAttention))
+  const delegatesWaiting = useUIStore((st) => st.sessionDelegatesWaiting)
+  const waitingCount = delegatesWaiting[normalizeSessionFileKey(box.sessionFile)] ?? (box.sessionFile ? delegatesWaiting[box.sessionFile] : undefined) ?? 0
   const displayLabel =
     box.label?.trim() || t('common:sidebar.tempChat')
   return (
@@ -590,14 +652,17 @@ export function SandboxDialogRow({
       <SessionAttentionDot
         attention={attention}
         className="ml-0.5"
+        count={attention === 'waiting' ? waitingCount : undefined}
         title={
           attention === 'needs-you'
             ? t('common:attention.needsYou')
-            : attention === 'done'
-              ? t('common:attention.done')
-              : attention === 'working'
-                ? t('common:app.status.running')
-                : undefined
+            : attention === 'waiting'
+              ? t('common:attention.waiting', { count: waitingCount })
+              : attention === 'done'
+                ? t('common:attention.done')
+                : attention === 'working'
+                  ? t('common:app.status.running')
+                  : undefined
         }
       />
     </div>

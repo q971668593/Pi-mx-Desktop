@@ -3,6 +3,7 @@ import type { SessionContextPreview } from '@shared/session-context-preview'
 import { ipcClient } from '@renderer/lib/ipc-client'
 import { normalizeSessionFileKey, sessionFilesEqual } from '@renderer/lib/session-file-key'
 import { useUIStore } from '@renderer/stores/ui-store'
+import { useAdaptivePoll } from '@renderer/lib/use-adaptive-poll'
 
 const RUNNING_CONTEXT_REFRESH_MS = 8000
 /** A preview this young is reused on mount / focus instead of refetched. */
@@ -126,26 +127,14 @@ export function useSessionContextPreview(options?: {
     if (active) void ensureContextPreview(workspace!, sessionFile!, model, { force: true })
   }, [active, workspace, sessionFile, model, isRunning])
 
-  useEffect(() => {
-    if (!active) return
-    const intervalId = isRunning
-      ? window.setInterval(
-          () =>
-            void ensureContextPreview(workspace!, sessionFile!, model, {
-              maxAgeMs: RUNNING_CONTEXT_REFRESH_MS - 500,
-            }),
-          RUNNING_CONTEXT_REFRESH_MS,
-        )
-      : null
-    const onVisibility = () => {
-      if (!document.hidden) void ensureContextPreview(workspace!, sessionFile!, model)
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      if (intervalId != null) window.clearInterval(intervalId)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [active, workspace, sessionFile, model, isRunning])
+  // 运行中按 8s → 20s 阶梯退避刷新：长回合后期上下文变化趋缓，
+  // 每次都全量遍历会话的开销不值得按固定快档付。页面隐藏时调度器自停。
+  useAdaptivePoll(Boolean(active && isRunning), () => {
+    if (!workspace || !sessionFile) return
+    void ensureContextPreview(workspace, sessionFile, model, {
+      maxAgeMs: RUNNING_CONTEXT_REFRESH_MS - 500,
+    })
+  }, { fastMs: RUNNING_CONTEXT_REFRESH_MS, slowMs: 20_000, quietMs: 0, escalateMs: 60_000 })
 
   return { preview: active ? entry.preview : null, loading: active && entry.loading, refresh }
 }

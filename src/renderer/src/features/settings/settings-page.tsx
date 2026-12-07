@@ -66,9 +66,6 @@ const RightPanelsSettings = lazy(() =>
 const PromptInjectSettings = lazy(() =>
   import('@renderer/features/settings/prompt-inject-settings').then((m) => ({ default: m.PromptInjectSettings })),
 )
-const VoiceSettingsPanel = lazy(() =>
-  import('@renderer/features/settings/voice-settings-panel').then((m) => ({ default: m.VoiceSettingsPanel })),
-)
 const MobileSettingsPanel = lazy(() =>
   import('@renderer/features/settings/mobile-settings-panel').then((m) => ({ default: m.MobileSettingsPanel })),
 )
@@ -86,6 +83,9 @@ const PiSettings = lazy(() =>
 )
 const RuntimeSettingsPage = lazy(() =>
   import('@renderer/features/settings/runtime-settings-panel').then((m) => ({ default: m.RuntimeSettingsPage })),
+)
+const SshSettingsPage = lazy(() =>
+  import('@renderer/features/settings/ssh-settings-page').then((m) => ({ default: m.SshSettingsPage })),
 )
 const ExtensionsSettings = lazy(() =>
   import('@renderer/features/settings/settings-extensions-panel').then((m) => ({ default: m.ExtensionsSettings })),
@@ -113,9 +113,9 @@ type SettingsPageId =
   | 'mobile'
   | 'usage'
 
-type ModelsTab = 'models' | 'imageGen' | 'routing' | 'voice'
+type ModelsTab = 'models' | 'imageGen' | 'routing'
 type ResourcesTab = 'skills' | 'prompts' | 'promptInject' | 'extensions' | 'mcp' | 'adapters'
-type PiTab = 'pi' | 'runtimeEnv'
+type PiTab = 'pi' | 'runtimeEnv' | 'ssh'
 
 type NavGroup = {
   key: string
@@ -161,7 +161,6 @@ const MODELS_TABS: { key: ModelsTab; labelKey: string; searchNamespaces: string[
   { key: 'models', labelKey: 'settings:nav.modelsTab', searchNamespaces: ['models'] },
   { key: 'imageGen', labelKey: 'settings:nav.imageGen', searchNamespaces: ['imageGen'] },
   { key: 'routing', labelKey: 'settings:nav.routing', searchNamespaces: ['routing'] },
-  { key: 'voice', labelKey: 'settings:nav.voice', searchNamespaces: ['voice'] },
 ]
 
 const RESOURCES_TABS: { key: ResourcesTab; labelKey: string; searchNamespaces: string[] }[] = [
@@ -176,6 +175,7 @@ const RESOURCES_TABS: { key: ResourcesTab; labelKey: string; searchNamespaces: s
 const PI_TABS: { key: PiTab; labelKey: string; searchNamespaces: string[] }[] = [
   { key: 'pi', labelKey: 'settings:nav.piTab', searchNamespaces: ['pi'] },
   { key: 'runtimeEnv', labelKey: 'settings:nav.runtimeEnv', searchNamespaces: ['runtime', 'python'] },
+  { key: 'ssh', labelKey: 'settings:nav.ssh', searchNamespaces: ['ssh'] },
 ]
 
 function SettingsPanelSkeleton() {
@@ -257,7 +257,7 @@ export function SettingsPage() {
     setConfigExt(null)
     const reqPage = target.page
     const reqTab = target.tab
-    if (reqPage === 'models' || reqPage === 'imageGen' || reqPage === 'routing' || reqPage === 'voice') {
+    if (reqPage === 'models' || reqPage === 'imageGen' || reqPage === 'routing') {
       setPage('models')
       const resolved = reqPage === 'models' ? (reqTab as ModelsTab | undefined) : reqPage
       if (resolved && MODELS_TABS.some((x) => x.key === resolved)) setModelsTab(resolved)
@@ -479,7 +479,6 @@ export function SettingsPage() {
                   {modelsTab === 'models' && <ModelsSettingsPanel subTabs={subTabsNode} />}
                   {modelsTab === 'imageGen' && <ImageGenSettingsPage />}
                   {modelsTab === 'routing' && <ModelRoutingPanel />}
-                  {modelsTab === 'voice' && <VoiceSettingsPanel />}
                 </>
               )
             })()}
@@ -509,6 +508,7 @@ export function SettingsPage() {
                 />
                 {piTab === 'pi' && <PiSettings />}
                 {piTab === 'runtimeEnv' && <RuntimeSettingsPage />}
+                {piTab === 'ssh' && <SshSettingsPage />}
               </>
             )}
             {page === 'purge' && <PurgeSettings />}

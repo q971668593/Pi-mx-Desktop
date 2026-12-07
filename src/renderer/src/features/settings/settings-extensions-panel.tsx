@@ -11,6 +11,11 @@ import { ConfirmDialog } from '@renderer/features/settings/confirm-dialog'
 import { Switch } from '@renderer/components/ui/switch'
 import { Globe, Monitor } from '@renderer/components/icons'
 import type { CapabilityInfo } from '@shared/capabilities'
+// 上游 v0.8.2 插件中心移植件：npm 搜索区 / 本机 GitHub 账号卡片 / 推荐适配安装器
+import { PluginsNpmSection } from '@renderer/features/plugins/plugins-hub-npm-section'
+import { PluginsGitHubAccount } from '@renderer/features/plugins/plugins-github-account'
+import { AdaptedExtensionsInstaller } from '@renderer/features/settings/adapted-extensions-installer'
+import { PiPackagesSection } from '@renderer/features/settings/pi-packages-section'
 
 export function ExtensionsSettings() {
   const { t, i18n } = useTranslation()
@@ -462,9 +467,18 @@ export function ExtensionsSettings() {
             })}
           </div>
           </div>
+          {/* 上游移植：npm registry 实时搜索 pi-package 生态包（约 47 个），与市场列表互补 */}
+          <div className="mt-3 shrink-0 border-t border-border/50 pt-1">
+            <PluginsNpmSection query={marketQuery} onInstalled={() => { refreshPackages(); refreshExtensions() }} />
+          </div>
         </section>
       ) : section === 'installed' ? (
         <>
+          {/* 上游移植：本机 gh/git 登录账号只读卡片 + 推荐适配（已适配插件一键安装） */}
+          <PluginsGitHubAccount />
+          <AdaptedExtensionsInstaller workspaceId={workspaceId || null} extensions={extensions} onInstalled={() => { refreshPackages(); refreshExtensions() }} />
+          {/* 上游移植：pi install/remove/update/list 完整图形化（任意来源、全局/项目、刷新模型目录） */}
+          <PiPackagesSection workspaceId={workspaceId || null} onChanged={() => { refreshPackages(); refreshExtensions() }} />
           <section className="mb-3 rounded-lg border border-border/60 bg-card/40 p-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h3 className="text-sm font-medium">{t('settings:extensions.packageConfigTitle')}</h3><p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">{t('settings:extensions.packageConfigHint')}</p></div>

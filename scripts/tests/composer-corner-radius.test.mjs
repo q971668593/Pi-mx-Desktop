@@ -35,7 +35,7 @@ test('composer shell and drag overlay share the embedded 14px radius', () => {
 })
 
 test('composer overlay is the first child of the relative shell after queue and preview chrome', () => {
-  const queueIndex = source.indexOf('<ComposerPendingQueue />')
+  const queueIndex = source.indexOf('<ComposerPendingQueue')
   const previewIndex = source.indexOf('{sessionPreview && (')
   const shellClasses = classLiteralContaining('composer-shell')
   const shellClassIndex = source.indexOf(`'${shellClasses}'`)
@@ -66,7 +66,6 @@ test('composer states use a hairline lift, not a wide floating shadow', () => {
     assert.match(rule, /--composer-shell-shadow:/)
     assert.match(rule, /--composer-shell-shadow-hover:/)
     assert.match(rule, /--composer-shell-shadow-focus:/)
-    assert.match(rule, /--composer-shell-shadow-recording:/)
     assert.match(rule, /--composer-shell-shadow-hero:/)
     assert.match(rule, /--composer-shell-shadow-hero-focus:/)
     assert.match(rule, /0\s+1px\s+2px/)
@@ -88,15 +87,3 @@ test('composer states use a hairline lift, not a wide floating shadow', () => {
   }
 })
 
-test('voice and hero variants preserve composer elevation without a wide halo', () => {
-  const recordingRule = cssRule('.composer-shell--voice-recording')
-  const transcribingRule = cssRule('.composer-shell--voice-transcribing')
-  const heroRule = cssRule('.composer-dock-hero .composer-shell')
-  const heroFocusRule = cssRule('.composer-dock-hero .composer-shell-focused')
-
-  assert.match(recordingRule, /box-shadow:\s*var\(--composer-shell-shadow-recording\)/)
-  assert.match(transcribingRule, /box-shadow:\s*var\(--composer-shell-shadow\)/)
-  assert.match(heroRule, /box-shadow:\s*var\(--composer-shell-shadow-hero\)/)
-  assert.match(heroFocusRule, /box-shadow:\s*var\(--composer-shell-shadow-hero-focus\)/)
-  assert.doesNotMatch(heroFocusRule, /0\s+0\s+0\s+3px|halo/)
-})

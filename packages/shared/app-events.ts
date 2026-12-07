@@ -58,6 +58,8 @@ export interface RunEvent extends AppEventBase {
    * and fell back to another model. Surface in UI — do not leave as worker-only log.
    */
   modelFallbackMessage?: string
+  /** This run was triggered by crash recovery, not the user. */
+  recovery?: boolean
   usage?: {
     input: number
     output: number
@@ -206,6 +208,39 @@ export interface RemoteSettingsChangedEvent {
   workspaceId?: string
 }
 
+/**
+ * A model the user picked for a session while it had no worker could not be applied when the
+ * worker actually bound (registry lookup failed, auth missing/expired, provider unreachable).
+ * The pick is kept for a later retry but is no longer shown as the truth — the session falls
+ * back to its previous/default model, which is what the UI now displays. Emitted once per
+ * pick (the first failed apply), not on every automatic retry.
+ */
+export interface SessionModelApplyFailedEvent {
+  type: 'session-model-apply-failed'
+  sessionFile: string
+  workspaceId?: string
+  provider: string
+  modelId: string
+  thinkingLevel?: string
+  error: string
+  timestamp: number
+}
+
+/**
+ * Crash recovery lifecycle, emitted by the worker executing the self-heal.
+ * `resumed` = the recovery turn was successfully triggered; `finished` = the whole
+ * recovery attempt concluded (recovered=true means the turn actually ran to completion).
+ */
+export interface RecoveryEvent extends AppEventBase {
+  type: 'recovery'
+  phase: 'resumed' | 'finished'
+  recovered: boolean
+  /** Tail shape the healer diagnosed before acting. */
+  tailState?: 'awaiting-user-reply' | 'dangling-tool-calls' | 'settled' | 'empty'
+  injectedToolResults?: number
+  text?: string
+}
+
 export type AppEvent =
   | MessageEvent
   | ToolEvent
@@ -223,5 +258,7 @@ export type AppEvent =
   | ModelAuthEvent
   | AdapterCatalogChangedEvent
   | RemoteSettingsChangedEvent
+  | SessionModelApplyFailedEvent
+  | RecoveryEvent
 
 export const APP_EVENT_CHANNEL = 'app:event'

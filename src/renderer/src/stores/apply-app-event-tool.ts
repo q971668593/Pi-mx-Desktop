@@ -2,6 +2,7 @@ import { extractStatusFromOutput, extractTextFromToolOutput } from '@extension-c
 import { toolCallDetailFromPi } from '@shared/tool-call-detail'
 import { resolveToolCardDef } from '@renderer/features/timeline/tool-card-registry'
 import type { StoreApi, ToolEvent } from '@renderer/stores/apply-app-event-types'
+import type { TimelineItem } from '@renderer/stores/ui-store-types'
 import { flushStreamPendingSync } from '@renderer/stores/ui-store-stream'
 
 /** Live tool update/end: match by toolCallId only (no name fallback — parallel same-name tools). */
@@ -52,7 +53,7 @@ export function handleTool(event: ToolEvent, api: StoreApi): void {
     } else {
       state.appendTimeline(toolItem)
     }
-    state.setRunState({ activeTool: event.toolName })
+    state.setRunState({ activeTool: event.toolName, activeToolStatus: undefined })
     return
   }
   const state = api.get()
@@ -69,7 +70,7 @@ export function handleTool(event: ToolEvent, api: StoreApi): void {
         turnId: event.turnId,
       })
     }
-    if (line) state.setRunState({ activeTool: event.toolName, activeToolStatus: line })
+    if (line && lastTool) state.setRunState({ activeTool: event.toolName, activeToolStatus: line })
     return
   }
   if (event.phase === 'end') {
@@ -93,10 +94,22 @@ export function handleTool(event: ToolEvent, api: StoreApi): void {
       })
     }
     const rs = api.get().runState
+    const runId = rs.activeRunId ?? event.runId
+    const updatedItems = api.get().timelineItems
+    let nextTool: TimelineItem | undefined
+    for (let i = updatedItems.length - 1; runId && i >= 0; i--) {
+      const row = updatedItems[i]
+      if (rs.startTime != null && row.timestamp < rs.startTime) break
+      if (row.type === 'tool-call' && row.runId === runId &&
+        (row.toolPhase === 'start' || row.toolPhase === 'update')) {
+        nextTool = row
+        break
+      }
+    }
     state.setRunState({
       toolCount: rs.toolCount + 1,
-      activeTool: undefined,
-      activeToolStatus: undefined,
+      activeTool: nextTool?.toolName,
+      activeToolStatus: nextTool?.toolStatusLine,
       errorCount: rs.errorCount + (event.isError ? 1 : 0),
     })
   }

@@ -5,7 +5,7 @@ import { projectModelCatalog } from '@shared/model-auth-projection'
 import { modelThinkingLevels } from '@shared/model-thinking-levels'
 import type { WorkerCommandRow, WorkerIncomingMessage } from '../worker-port-types.js'
 import type { WorkerReply } from '../worker-handler-types.js'
-import { st, isSessionBusy, applyPendingAdapterCatalog } from '../worker-runtime.js'
+import { st, isSessionBusy, applyPendingAdapterCatalog, currentSessionModelKey } from '../worker-runtime.js'
 import { prepareAdapterCatalog } from '../../extension-compat/adapter-loader.js'
 import {
   applySkillOverrideChanges,
@@ -296,13 +296,7 @@ export async function handleGetstate(msg: WorkerIncomingMessage, reply: WorkerRe
             ? {
                 sessionId: st.session.sessionId,
                 sessionName: st.session.sessionName,
-                model: (() => {
-                  const m = st.session.model as { provider?: string; modelId?: string } | null
-                  if (!m?.provider || !m?.modelId) return undefined
-                  const id = String(m.modelId)
-                  if (!id || id === 'undefined') return undefined
-                  return `${m.provider}/${id}`
-                })(),
+                model: currentSessionModelKey(),
                 thinkingLevel:
                   st.session.thinkingLevel != null && String(st.session.thinkingLevel).trim()
                     ? String(st.session.thinkingLevel)

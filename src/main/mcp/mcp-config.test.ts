@@ -68,4 +68,11 @@ describe('mcp config', () => {
     expect(parseImport('{').problems).toHaveLength(1)
     expect(checkServer('ok', { url: 'ftp://x' })).toEqual(['url: must start with http:// or https://'])
   })
+
+  it('rejects embedded arguments in a bare command (pi 1.8+)', () => {
+    expect(checkServer('ok', { command: 'npx -y foo' })).toContain('command: no embedded arguments since pi 1.8 — split into command + args')
+    expect(checkServer('ok', { command: 'npx', args: ['-y', 'foo'] })).toEqual([])
+    // A spaced executable path may be legitimate; the form cannot prove it broken.
+    expect(checkServer('ok', { command: 'C:\\Program Files\\tools\\srv.exe' })).toEqual([])
+  })
 })

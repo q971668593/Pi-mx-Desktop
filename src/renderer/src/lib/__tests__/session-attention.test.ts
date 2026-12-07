@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   countAttention,
   reduceSessionAttention,
@@ -50,6 +50,42 @@ describe('reduceSessionAttention', () => {
     ).toBe('idle')
   })
 
+  it('live delegates produce waiting even after the main turn ended', () => {
+    expect(
+      reduceSessionAttention({
+        running: false,
+        waitingUi: false,
+        settledUnseen: true,
+        viewing: false,
+        delegatesWaiting: 2,
+      }),
+    ).toBe('waiting')
+  })
+
+  it('viewing does not clear waiting — it is an objective live state', () => {
+    expect(
+      reduceSessionAttention({
+        running: false,
+        waitingUi: false,
+        settledUnseen: false,
+        viewing: true,
+        delegatesWaiting: 1,
+      }),
+    ).toBe('waiting')
+  })
+
+  it('zero delegates falls through to the classic done/idle ladder', () => {
+    expect(
+      reduceSessionAttention({
+        running: false,
+        waitingUi: false,
+        settledUnseen: true,
+        viewing: false,
+        delegatesWaiting: 0,
+      }),
+    ).toBe('done')
+  })
+
   it('keeps confirm/input/select/image as waiting when waitingUi is set', () => {
     expect(
       reduceSessionAttention({
@@ -79,6 +115,39 @@ describe('countAttention', () => {
         c: 'done',
         d: 'idle',
       }),
-    ).toEqual({ working: 1, needsYou: 1, done: 1 })
+    ).toEqual({ working: 1, waiting: 0, needsYou: 1, done: 1 })
+  })
+})
+
+describe('store projection with delegates waiting', () => {
+  beforeEach(async () => {
+    const { useUIStore } = await import('@renderer/stores/ui-store')
+    useUIStore.setState({
+      sessionRuntimeRunning: {},
+      sessionWaitingUi: {},
+      sessionSettledUnseen: {},
+      sessionDelegatesWaiting: {},
+      sessionAttention: {},
+      historySessionFile: null,
+    })
+  })
+
+  it('marks the session waiting while delegates run, clears when the count vanishes', async () => {
+    const { useUIStore } = await import('@renderer/stores/ui-store')
+    const file = '/sessions/parent.jsonl'
+    useUIStore.getState().setSessionDelegatesWaiting({ [file]: 3 })
+    expect(selectSessionAttention(file, useUIStore.getState().sessionAttention)).toBe('waiting')
+    useUIStore.getState().setSessionDelegatesWaiting({})
+    expect(selectSessionAttention(file, useUIStore.getState().sessionAttention)).toBe('idle')
+  })
+
+  it('running still outranks waiting for the same session', async () => {
+    const { useUIStore } = await import('@renderer/stores/ui-store')
+    const file = '/sessions/parent.jsonl'
+    useUIStore.getState().setSessionDelegatesWaiting({ [file]: 1 })
+    useUIStore.getState().setSessionRuntimeRunning(file, true)
+    expect(selectSessionAttention(file, useUIStore.getState().sessionAttention)).toBe('working')
+    useUIStore.getState().setSessionRuntimeRunning(file, false)
+    expect(selectSessionAttention(file, useUIStore.getState().sessionAttention)).toBe('waiting')
   })
 })

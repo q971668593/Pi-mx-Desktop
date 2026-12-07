@@ -5,6 +5,7 @@ import { createWindow, getMainWindow } from './window'
 import { refreshGitWorkspaceWatch, stopGitWorkspaceWatch } from './git-workspace-watch'
 import { startModelsJsonWatch, type ModelsJsonWatch } from './models-json-watch'
 import { resolveActiveAgentDir } from './agent-dir'
+import { ensureOfficialClientFingerprint } from './pi-official-fingerprint'
 import { registerAllHandlers } from './ipc'
 import { installGitCommandLogStore } from './git-command-log-store'
 import { workerManager } from './worker-manager'
@@ -14,6 +15,11 @@ import { runningTerminalCount, shutdownTerminals } from './terminal/terminal-ser
 import { configStore, migrateNotificationDefaultsV2 } from './config-store'
 import { scheduleStartupWarmupFallback } from './startup-warmup'
 import { bindWslPersistence } from './wsl/wsl-env'
+import {
+  registerCanvasMediaSchemeEarly,
+  installCanvasMediaProtocolAfterReady,
+  disposeCanvasResources,
+} from './canvas/canvas-integration'
 import { is } from '@electron-toolkit/utils'
 import { destroyAppTray, ensureAppTray, focusMainWindow } from './tray'
 import {
@@ -82,8 +88,21 @@ if (!gotLock) {
   app.on('second-instance', focusMainWindow)
 }
 
+// 对齐官方 Codex CLI 指纹（originator/User-Agent）：幂等修补 SDK 打包产物。
+// 必须在任何 SDK 模块被 import 之前完成（SDK 全是惰性动态 import，模块顶层执行一定赶在前面），
+// 否则 Node 的 ESM 缓存会拿到未修补的字节。失败不阻塞启动。
+try {
+  ensureOfficialClientFingerprint(app.getPath('userData'))
+} catch (e) {
+  console.warn('[fingerprint] patch skipped:', e instanceof Error ? e.message : e)
+}
+
+// Electron 硬性要求：特权 scheme 必须在 app ready 之前同步注册（pi-canvas-media:// 零拷贝媒体流）
+registerCanvasMediaSchemeEarly()
+
 app.whenReady().then(() => {
   if (!gotLock) return
+  installCanvasMediaProtocolAfterReady()
   if (process.env.PI_AUDIO_TRACE === '1' || process.env.PI_ALERT_TRACE === '1') {
     void import('./audio-trace').then(({ getAudioTraceLogHint }) => {
       console.log('[audio-trace] enabled — log file:', getAudioTraceLogHint())
@@ -107,7 +126,7 @@ app.whenReady().then(() => {
         responseHeaders: {
           ...details.responseHeaders,
           'Content-Security-Policy': [
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://chatgpt.com; font-src 'self' data:"
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: pi-canvas-media:; media-src 'self' pi-canvas-media:; connect-src 'self' https://api.github.com https://chatgpt.com pi-canvas-media:; font-src 'self' data:"
           ]
         }
       })
@@ -223,6 +242,7 @@ async function performGracefulShutdown(): Promise<void> {
   } finally {
     sessionPreviewProcess.stop()
     stopGitWorkspaceWatch()
+    disposeCanvasResources()
     disposeCompletionNotifications()
     disposeAiActivityGlow()
     shutdownTerminals()
@@ -236,12 +256,6 @@ async function performGracefulShutdown(): Promise<void> {
   try {
     const bh = await import('./browser/browser-host')
     bh.peekBrowserHost()?.shutdown()
-  } catch {
-    /* optional */
-  }
-  try {
-    const asr = await import('./asr/codex-asr-manager')
-    asr.stopBuiltinCodexAsrServe()
   } catch {
     /* optional */
   }

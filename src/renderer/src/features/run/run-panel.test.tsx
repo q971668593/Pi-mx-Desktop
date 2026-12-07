@@ -72,3 +72,23 @@ describe('run panel tool errors', () => {
     expect(screen.queryByText('Error: previous run')).toBeNull()
   })
 })
+
+it('shows the current shell command without pulling in another run', () => {
+  const sessionFile = '/run-panel.jsonl'
+  const startedAt = Date.now() - 1500
+  act(() => {
+    useUIStore.setState({
+      historySessionFile: sessionFile,
+      workerLiveSnapshot: { sessionId: 'session', sessionFile, status: 'running' },
+      runState: { status: 'running', activeRunId: RUN_ID, activeTool: 'bash', startTime: startedAt, toolCount: 0, errorCount: 0 },
+      timelineItems: [
+        { id: 'current', type: 'tool-call', toolName: 'bash', toolPhase: 'start', toolArgs: { command: 'npm run typecheck' }, runId: RUN_ID, timestamp: startedAt },
+        { id: 'unrelated', type: 'tool-call', toolName: 'bash', toolPhase: 'start', toolArgs: { command: 'npm run lint' }, runId: 'other', timestamp: startedAt },
+      ],
+    })
+  })
+  render(<RunPanel />)
+
+  expect(screen.getByText('npm run typecheck')).toBeTruthy()
+  expect(screen.queryByText('npm run lint')).toBeNull()
+})

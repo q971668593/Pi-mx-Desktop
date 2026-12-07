@@ -95,3 +95,28 @@ export function SettingRow({
 export function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return <Switch checked={on} onCheckedChange={onChange} disabled={disabled} />
 }
+
+/** 上游 v0.8.2 移植：分段选择器（pi 包安装范围等），样式见 globals.css `.settings-seg`。 */
+export function Seg<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  disabled,
+}: {
+  value: T
+  options: readonly { id: T; label: ReactNode; title?: string }[]
+  onChange: (next: T) => void
+  label?: string
+  disabled?: boolean
+}) {
+  return (
+    <div className="settings-seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.id} type="button" title={o.title} disabled={disabled} aria-pressed={o.id === value} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}

@@ -52,6 +52,21 @@ import rewindHookAdapter from './builtin/pi-rewind-hook.adapter.json'
 import promptEnhancerAdapter from './builtin/pi-prompt-enhancer.adapter.json'
 import qualityAdapter from './builtin/pi-quality.adapter.json'
 import winNotifyAdapter from './builtin/pi-win-notify.adapter.json'
+// 上游 v0.8.2 移植的 15 个内置适配器（Gmail/GitHub/Notion 等集成 + pi-decide/pi-plan-mode 交互）
+import askUserQuestionsAdapter from './builtin/pi-ask-user-questions.adapter.json'
+import atlassianAdapter from './builtin/pi-atlassian.adapter.json'
+import decideAdapter from './builtin/pi-decide.adapter.json'
+import figmaAdapter from './builtin/pi-figma.adapter.json'
+import githubAppAuthAdapter from './builtin/pi-github-app-auth.adapter.json'
+import githubPrAdapter from './builtin/pi-github-pr.adapter.json'
+import githubWatchAdapter from './builtin/pi-github-watch.adapter.json'
+import gmailAdapter from './builtin/pi-gmail.adapter.json'
+import larkAdapter from './builtin/pi-lark.adapter.json'
+import linearAdapter from './builtin/pi-linear.adapter.json'
+import notionAdapter from './builtin/pi-notion.adapter.json'
+import planModeAdapter from './builtin/pi-plan-mode.adapter.json'
+import slackMeAdapter from './builtin/pi-slack-me.adapter.json'
+import webAccessAdapter from './builtin/pi-web-access.adapter.json'
 
 const BUILTIN: AdapterJson[] = [
   piSearchAdapter, trellisAdapter, askAdapter, imageGenAdapter, multimodalAdapter,
@@ -64,6 +79,9 @@ const BUILTIN: AdapterJson[] = [
   hashlineEditAdapter, piDeckTodoAdapter, magicContextTodoAdapter,
   devinSearchAdapter, backgroundTerminalAdapter, rewindHookAdapter, promptEnhancerAdapter,
   qualityAdapter, winNotifyAdapter,
+  askUserQuestionsAdapter, atlassianAdapter, decideAdapter, figmaAdapter, githubAppAuthAdapter,
+  githubPrAdapter, githubWatchAdapter, gmailAdapter, larkAdapter, linearAdapter, notionAdapter,
+  planModeAdapter, slackMeAdapter, webAccessAdapter,
 ].map((a) => a as unknown as AdapterJson)
 type Cached = { catalog: AdapterCatalog; checkedAt: number; fingerprint?: string; promise?: Promise<AdapterCatalog> }
 const catalogs = new Map<string, Cached>()

@@ -236,7 +236,7 @@ export function TeamSettingsSheet({
       })
       setSessionDirty(false)
       if (response?.snapshot) {
-        setSessionDraft(response.snapshot.roles.map((role) => ({ ...role })))
+        setSessionDraft(response.snapshot.roles.map((role: any) => ({ ...role })))
         onSaved(response.snapshot)
       }
       notifyTeamBoardChanged()

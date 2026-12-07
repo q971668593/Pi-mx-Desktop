@@ -258,15 +258,47 @@ class RemoteRepository(
         )
         conn = c
         api = RemoteApi(c)
-        jobs += scope.launch { c.state.collect { s -> _connection.value = s; if (s is HostConnection.State.Ready) onReady(s) } }
-        jobs += scope.launch { c.latencyMs.collect { _latency.value = it } }
-        jobs += scope.launch { c.events.collect(::onEvent) }
+        // 每条事件都包一层 runCatching：Dispatchers.Default 上逃逸的异常会直接杀进程（后台保活回前台闪退的根因）。
+        jobs += scope.launch {
+            c.state.collect { s ->
+                try {
+                    _connection.value = s; if (s is HostConnection.State.Ready) onReady(s)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _notices.tryEmit(e.message ?: "state error")
+                }
+            }
+        }
+        jobs += scope.launch {
+            c.latencyMs.collect { v ->
+                try {
+                    _latency.value = v
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _notices.tryEmit(e.message ?: "latency error")
+                }
+            }
+        }
+        jobs += scope.launch {
+            c.events.collect { e ->
+                try {
+                    onEvent(e)
+                } catch (x: kotlinx.coroutines.CancellationException) {
+                    throw x
+                } catch (x: Exception) {
+                    _notices.tryEmit(x.message ?: "event error")
+                }
+            }
+        }
         c.start()
     }
 
     private fun disconnect() {
         jobs.forEach { it.cancel() }
         jobs.clear()
+        // stop() 内部会关掉它自己创建的 HttpClient，长期保活不再泄漏线程池。
         conn?.stop()
         conn = null
         api = null
@@ -389,13 +421,33 @@ class RemoteRepository(
         reopen(key)
     }
 
+    /** 每个会话的 open 重试计数：有上限，防止重试风暴；成功后清掉。 */
+    private val openRetries = HashMap<String, Int>()
+
+    /** 还没连上 / 打开失败时延迟重试（最多 [OPEN_RETRY_MAX] 次）；只对非 fresh 路径启用，fresh 重开已经走到末路了不再放大。 */
+    private fun retryOpenLater(key: String, delayMs: Long) {
+        if (openKey != key) return
+        val n = (openRetries[key] ?: 0)
+        if (n >= OPEN_RETRY_MAX) return
+        openRetries[key] = n + 1
+        scope.launch {
+            delay(delayMs)
+            if (openKey == key) reopen(key)
+        }
+    }
+
     private suspend fun reopen(key: String, fresh: Boolean = false) {
-        val a = api ?: return
-        if (conn?.isReady != true) return
+        val a = api
+        if (a == null || conn?.isReady != true) {
+            // 静默 return 会让进行中的会话永远转圈：等连接起来再试一次。
+            if (!fresh) retryOpenLater(key, 1000)
+            return
+        }
         val prev = _timelines.value[key]
         val cursor = if (fresh) null else prev?.cursor?.takeIf { it.epoch == hello?.epoch }
         runCatching { a.open(key, cursor) }
             .onSuccess { r ->
+                openRetries.remove(key)
                 // A rewind happened while we were away: the replayed patches describe a stale branch.
                 if (r.kind == "replay" && r.patches.orEmpty().any { it is TimelineReset }) {
                     reopen(key, fresh = true)
@@ -404,10 +456,15 @@ class RemoteRepository(
                 putTimeline(TurnStore.fromOpen(prev?.takeIf { r.kind == "replay" }, r))
                 persistTimeline(key)
             }
-            .onFailure { _notices.tryEmit(it.message ?: "open failed") }
+            .onFailure {
+                _notices.tryEmit(it.message ?: "open failed")
+                // 还没有任何时间线数据时失败就是永远转圈：缓 2s 再试（有上限）。
+                if (!fresh && _timelines.value[key]?.turns.isNullOrEmpty()) retryOpenLater(key, 2000)
+            }
     }
 
     fun closeSession(key: String) {
+        openRetries.remove(key)
         if (openKey == key) openKey = null
         persistTimeline(key)
         val a = api ?: return
@@ -755,6 +812,9 @@ class RemoteRepository(
 
 /** 手机端唯一需要的静态资源（图表渲染）。 */
 private const val MERMAID_ASSET = "mermaid.min.js"
+
+/** open 重试上限：1s/2s 间隔重试，最多 8 次（最坏 ~十几秒内要么连上要么放弃转圈）。 */
+private const val OPEN_RETRY_MAX = 8
 
 /** 分块大小：和电脑端 `ASSET_CHUNK_MAX` 对齐。 */
 private const val ASSET_CHUNK = 1024 * 1024

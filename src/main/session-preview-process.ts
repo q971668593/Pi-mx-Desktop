@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { app, utilityProcess, type UtilityProcess } from 'electron'
 import { resolveUtilityEntry } from './utility-entry-path'
 import { resolveActiveSdk } from './sdk-loader'
@@ -7,11 +8,28 @@ import type { ModelEntry } from './active-sdk-models-core'
 import type { SessionContextPreview } from '@shared/session-context-preview'
 import { emitOperationEvent } from './operation-events'
 import type { FlatTreeNode } from './session-tree-from-file'
-import type { UsageSummary } from '@shared/usage-summary'
+import type { UsageLogPage, UsageLogQuery, UsageRequestDetail, UsageSummary } from './usage-types'
 import type { SessionOnDiskRow } from './ipc/sdk-session'
 import type { DiskSessionMessages } from './session-messages-from-disk'
 
-type PreviewResponse = { requestId: string; ok: boolean; result?: unknown; error?: string }
+/** Idle lifetime of the forked utility process; it respawns lazily on the next request. */
+export const PREVIEW_PROCESS_IDLE_TIMEOUT_MS = 10 * 60_000
+const PREVIEW_REAPER_INTERVAL_MS = 60_000
+
+type PreviewResponse = {
+  requestId?: string
+  ok?: boolean
+  result?: unknown
+  error?: string
+  streamType?: string
+  polishId?: string
+  phase?: 'start' | 'delta' | 'done' | 'error' | 'cancelled'
+  delta?: string
+  text?: string
+  resolvedModel?: string
+  code?: string
+  message?: string
+}
 type Pending = {
   resolve: (value: unknown) => void
   reject: (error: Error) => void
@@ -28,9 +46,41 @@ export class SessionPreviewProcess {
   private lifecycleGeneration = 0
   private rejectStop!: (error: Error) => void
   private stopping: Promise<never>
+  private lastUsedAt = 0
+  private reaperTimer: ReturnType<typeof setInterval> | null = null
+  private readonly idleTimeoutMs: number
 
-  constructor() {
+  constructor(opts?: { idleTimeoutMs?: number }) {
+    this.idleTimeoutMs = opts?.idleTimeoutMs ?? PREVIEW_PROCESS_IDLE_TIMEOUT_MS
     this.stopping = this.createStoppingPromise()
+  }
+
+  /** The reaper only exists while a process does — no process, no timer. */
+  private startReaper(): void {
+    if (this.reaperTimer) return
+    this.reaperTimer = setInterval(() => this.reapIdleProcess(), PREVIEW_REAPER_INTERVAL_MS)
+    this.reaperTimer.unref?.()
+  }
+
+  private stopReaper(): void {
+    if (!this.reaperTimer) return
+    clearInterval(this.reaperTimer)
+    this.reaperTimer = null
+  }
+
+  /**
+   * The forked process is a short-lived worker: kill it once it has been idle for
+   * `idleTimeoutMs` so it does not hold memory for the whole app session. The class
+   * itself stays usable — the next request lazily forks a fresh process.
+   */
+  private reapIdleProcess(): void {
+    const proc = this.process
+    if (!proc) return
+    if (this.pending.size > 0) return
+    if (this.idleTimeoutMs <= 0) return
+    if (Date.now() - this.lastUsedAt < this.idleTimeoutMs) return
+    emitOperationEvent({ operation: 'session-preview.idle-stop', status: 'ok' })
+    this.terminateProcess(proc, new Error('Preview process stopped after idling'))
   }
 
   private createStoppingPromise(): Promise<never> {
@@ -76,10 +126,12 @@ export class SessionPreviewProcess {
         return
       }
       this.process = null
+      this.stopReaper()
       emitOperationEvent({ operation: 'session-preview.exit', status: code === 0 ? 'ok' : 'error', detail: String(code) })
       this.rejectOwnedBy(proc, error)
     })
     this.process = proc
+    this.startReaper()
     return proc
   }
 
@@ -90,6 +142,22 @@ export class SessionPreviewProcess {
   }
 
   private onMessage(response: PreviewResponse): void {
+    if (response.streamType === 'prompt-polish' && typeof response.polishId === 'string') {
+      void import('./prompt-polish-bus').then(({ dispatchPromptPolishChunk }) => {
+        dispatchPromptPolishChunk({
+          polishId: response.polishId!,
+          runner: 'preview',
+          phase: response.phase || 'error',
+          delta: response.delta,
+          text: response.text,
+          resolvedModel: response.resolvedModel,
+          code: response.code,
+          message: response.message,
+        })
+      })
+      return
+    }
+    if (!response.requestId) return
     const pending = this.pending.get(response.requestId)
     if (!pending) return
     clearTimeout(pending.timer)
@@ -109,7 +177,10 @@ export class SessionPreviewProcess {
 
   /** Detach, fail every request owned by `proc`, then kill it; a newer process is untouched. */
   private terminateProcess(proc: UtilityProcess, error: Error): void {
-    if (this.process === proc) this.process = null
+    if (this.process === proc) {
+      this.process = null
+      this.stopReaper()
+    }
     this.rejectOwnedBy(proc, error)
     proc.kill()
   }
@@ -135,10 +206,22 @@ export class SessionPreviewProcess {
       | 'context.preview'
       | 'warm'
       | 'system.prompt'
-      | 'usage.summary',
+      | 'usage.summary'
+      | 'usage.logs'
+      | 'usage.requestDetail'
+      | 'extensions.install'
+      | 'packages.op'
+      // SSH 接线：远程文件系统操作（经 WSL/SSH 预览进程在远程机执行）
+      | 'fs.listDir'
+      | 'fs.readText'
+      | 'fs.create'
+      | 'fs.rename'
+      | 'fs.search'
+      | 'prompt.polish.start'
+      | 'prompt.polish.cancel',
     payload: Record<string, unknown>,
     /** Host-side work (e.g. extension probing over UNC paths) that must not go to the WSL runner. */
-    opts?: { local?: boolean },
+    opts?: { local?: boolean; timeoutMs?: number },
   ): Promise<T> {
     const generation = this.lifecycleGeneration
     const userDataDir = app.getPath('userData')
@@ -149,10 +232,11 @@ export class SessionPreviewProcess {
       )
       if (!this.wslRunner) this.wslRunner = new WslSessionPreviewRunner()
       this.assertLifecycle(generation)
-      return this.wslRunner.request<T>({ type, payload, userDataDir })
+      return this.wslRunner.request<T>({ type, payload, userDataDir, timeoutMs: opts?.timeoutMs })
     }
 
     const requestId = `preview-${++this.sequence}`
+    this.lastUsedAt = Date.now()
     let proc: UtilityProcess
     try {
       proc = this.ensureProcess(generation)
@@ -166,7 +250,7 @@ export class SessionPreviewProcess {
         this.pending.delete(requestId)
         reject(new Error(`Preview request ${type} timed out`))
         this.terminateProcess(proc, new Error(`Preview process terminated after ${type} timed out`))
-      }, 120_000)
+      }, opts?.timeoutMs ?? 120_000)
       this.pending.set(requestId, {
         resolve: resolve as (value: unknown) => void,
         reject,
@@ -216,9 +300,32 @@ export class SessionPreviewProcess {
     return this.request('session.getMessages', { ...payload, cwd: payload.cwd })
   }
 
+  /** `userData/usage-cache`：v2 磁盘索引（字符串驻留紧凑格式）的存放目录。 */
+  private usageCacheDir(): string | undefined {
+    try {
+      return join(app.getPath('userData'), 'usage-cache')
+    } catch {
+      return undefined
+    }
+  }
+
   /** Usage across every session under `agentDir` (always in the host preview process). */
   usageSummary(payload: { agentDir: string; from: number; to: number; offsetMin: number }): Promise<UsageSummary> {
-    return this.request('usage.summary', payload, { local: true })
+    const cacheDir = this.usageCacheDir()
+    return this.request('usage.summary', { ...payload, ...(cacheDir ? { cacheDir } : {}) }, { local: true })
+  }
+
+  /** 多维筛选 / 排序 / 分页的请求日志查询（TTFT/TPS/缓存命中率逐行指标）。 */
+  usageLogs(
+    payload: Omit<UsageLogQuery, 'days'> & { agentDir: string; from: number; to: number },
+  ): Promise<UsageLogPage> {
+    const cacheDir = this.usageCacheDir()
+    return this.request('usage.logs', { ...payload, ...(cacheDir ? { cacheDir } : {}) }, { local: true })
+  }
+
+  /** 单次请求原文还原（上下文 + 响应），从 `.jsonl` 原地重建。 */
+  usageRequestDetail(payload: { sessionFile: string; entryId: string }): Promise<UsageRequestDetail> {
+    return this.request('usage.requestDetail', payload, { local: true })
   }
 
   getTree(payload: {
@@ -246,6 +353,35 @@ export class SessionPreviewProcess {
     return this.request('extensions.probe', payload)
   }
 
+  /** `pi install|remove|update|list`、`pi update --models`；npm/git 安装可能耗时数分钟。 */
+  packageOp<T>(payload: {
+    op: 'list' | 'install' | 'remove' | 'update' | 'checkUpdates' | 'refreshModels'
+    cwd: string
+    agentDir: string
+    source?: string
+    local?: boolean
+  }): Promise<T> {
+    const slow = payload.op === 'install' || payload.op === 'update' || payload.op === 'remove'
+    return this.request<T>('packages.op', payload, { timeoutMs: slow ? 15 * 60_000 : 120_000 })
+  }
+
+  installExtensionPackage(payload: {
+    cwd: string
+    agentDir: string
+    source: string
+    local?: boolean
+  }): Promise<{ ok: boolean }> {
+    return this.request('extensions.install', payload, { timeoutMs: 15 * 60_000 })
+  }
+
+  /** SSH 接线：远程工作区文件操作，透传给 WSL/SSH 预览进程。 */
+  remoteFs<T>(
+    type: 'fs.listDir' | 'fs.readText' | 'fs.create' | 'fs.rename' | 'fs.search',
+    payload: Record<string, unknown>,
+  ): Promise<T> {
+    return this.request<T>(type, payload)
+  }
+
   warm(): Promise<void> {
     return this.request('warm', {})
   }
@@ -266,6 +402,14 @@ export class SessionPreviewProcess {
     return this.request('pi.settings.set', { patch, cwd })
   }
 
+  startPromptPolish(payload: Record<string, unknown>): Promise<{ ok: boolean }> {
+    return this.request('prompt.polish.start', payload)
+  }
+
+  cancelPromptPolish(polishId: string, cwd?: string): Promise<{ ok: boolean }> {
+    return this.request('prompt.polish.cancel', { polishId, ...(cwd ? { cwd } : {}) }, { timeoutMs: 5_000 })
+  }
+
   inspectLifecycleForTest(): { process: boolean; pending: number } {
     return { process: this.process !== null, pending: this.pending.size }
   }
@@ -273,6 +417,7 @@ export class SessionPreviewProcess {
   stop(): void {
     const error = new Error('Preview process stopped')
     this.lifecycleGeneration++
+    this.stopReaper()
     this.rejectStop(error)
     this.stopping = this.createStoppingPromise()
     const proc = this.process

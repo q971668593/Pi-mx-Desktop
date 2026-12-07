@@ -32,7 +32,10 @@ import { lessonsExtension } from './worker-lessons.js'
 import { runtimeBudgetExtension } from './worker-budget.js'
 import { leakedToolCallRecoveryExtension } from './worker-leaked-tool-recovery.js'
 import { modelRoutersExtension } from './worker-model-routers.js'
+import { usageMetricsExtension } from './worker-usage-metrics.js'
 import { browserToolsExtension } from './worker-browser-tools.js'
+// canvas_* 主机工具注册（上游移植的隐藏 inline 扩展）
+import { canvasToolsExtension } from './worker-canvas-tools.js'
 import { terminalToolsExtension } from './worker-terminal-tools.js'
 import { teamToolsExtension } from './worker-team-tools.js'
 import { imageToolsExtension } from './worker-image-tools.js'
@@ -42,7 +45,7 @@ import { askToolsExtension } from './worker-ask-tools.js'
 
 export type WorkerModelRuntime = Pick<
   ModelRuntime,
-  'getModel' | 'getModels' | 'getAvailable' | 'refresh' | 'getProviderAuthStatus' | 'listCredentials'
+  'getModel' | 'getModels' | 'getAvailable' | 'getAvailableSnapshot' | 'hasConfiguredAuth' | 'refresh' | 'getProviderAuthStatus' | 'listCredentials' | 'streamSimple'
 >
 
 export type WorkerMutableState = {
@@ -231,6 +234,16 @@ function piBuiltinExtensions(sdk: unknown): InlineExtension[] {
   return out
 }
 
+const modelSelectSyncExtension: InlineExtension = {
+  name: 'pi-desktop-model-select-sync',
+  hidden: true,
+  factory: (pi) => {
+    pi.on('model_select', () => {
+      emitSessionModelState()
+    })
+  },
+}
+
 function buildRuntimeFactory(): CreateAgentSessionRuntimeFactory {
   const sdk = st.sdk!
   return async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
@@ -241,7 +254,7 @@ function buildRuntimeFactory(): CreateAgentSessionRuntimeFactory {
       resourceLoaderOptions: {
         eventBus: st.sharedEventBus!,
         ...(st.builtinExtensionPaths.length > 0 ? { additionalExtensionPaths: [...st.builtinExtensionPaths] } : {}),
-        extensionFactories: [...piBuiltinExtensions(sdk), capabilitiesExtension, goalExtension, lessonsExtension, runtimeBudgetExtension, leakedToolCallRecoveryExtension, browserToolsExtension, terminalToolsExtension, teamToolsExtension, imageToolsExtension, askToolsExtension, modelRoutersExtension(agentDir)],
+        extensionFactories: [...piBuiltinExtensions(sdk), modelSelectSyncExtension, capabilitiesExtension, goalExtension, lessonsExtension, runtimeBudgetExtension, leakedToolCallRecoveryExtension, browserToolsExtension, canvasToolsExtension, terminalToolsExtension, teamToolsExtension, imageToolsExtension, askToolsExtension, modelRoutersExtension(agentDir), usageMetricsExtension],
         extensionsOverride: (result) => guardExtensionCapabilityTools(decorateQuestionnaireTools(result, cwd)),
         skillsOverride: applySkillsOverride as never,
       },

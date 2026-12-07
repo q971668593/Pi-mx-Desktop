@@ -155,6 +155,13 @@ async function createRuntime(): Promise<{
   return runtime
 }
 
+/**
+ * 下线的 SDK 订阅入口：`openai` 的 OAuth（动态注册临时应用，授权页显示未知软件名，
+ * 且官方 client 根本签发不了它要的宽 scope）。订阅登录只保留 `openai-codex`
+ * （官方 Codex CLI 注册应用）。API Key 方式不受影响。
+ */
+export const RETIRED_SDK_OAUTH_PROVIDER_IDS = new Set(['openai'])
+
 export function registerModelAuthHandlers(): void {
   registerHandlerWithSchema('ipc:model.auth.providers', modelAuthProvidersSchema, async () => {
     const runtime = await createRuntime()
@@ -172,7 +179,8 @@ export function registerModelAuthHandlers(): void {
       providers: list.map((provider) => ({
         providerId: provider.id,
         name: provider.name || provider.id,
-        oauth: provider.auth?.oauth?.login
+        // 下线入口：OAuth 直接报不支持，前端不再展示订阅登录按钮
+        oauth: provider.auth?.oauth?.login && !RETIRED_SDK_OAUTH_PROVIDER_IDS.has(provider.id)
           ? {
               supported: true,
               loginLabel: provider.auth.oauth.loginLabel,
@@ -189,6 +197,9 @@ export function registerModelAuthHandlers(): void {
 
   registerHandlerWithSchema('ipc:model.auth.login', modelAuthLoginSchema, async (req) => {
     const providerId = req.providerId
+    if (RETIRED_SDK_OAUTH_PROVIDER_IDS.has(providerId) && (req.type ?? 'oauth') === 'oauth') {
+      throw new Error('该订阅入口已下线，请使用“OpenAI (ChatGPT Plus/Pro)”登录')
+    }
     if (sessions.has(providerId)) throw new Error('该供应商正在登录中')
     if (workerManager.hasActiveTurns) throw new Error('当前有 Agent 正在运行，请等这一轮结束后再登录')
 
@@ -216,9 +227,11 @@ export function registerModelAuthHandlers(): void {
       }
       // getDeviceId: Sign in with ChatGPT requires a stable installation UUID; the image-gen
       // identity already keeps one under userData.
+      // agentName 只被 codex 登录用作授权 URL 的 originator 参数——给官方客户端名，
+      // 让授权页与后端归因都和官方 Codex CLI 一致（而不是 pi-desktop）。
       await runtime.login(providerId, req.type ?? 'oauth', interaction, {
         getDeviceId: () => deviceId(app.getPath('userData')),
-        agentName: 'pi-desktop',
+        agentName: 'codex_cli_rs',
       })
       await reloadModelsAfterCredentialChange()
       broadcast({ type: 'model-auth', providerId, phase: 'done' })

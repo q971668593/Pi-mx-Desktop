@@ -41,6 +41,11 @@ import {
   unarchiveSession,
   unarchiveSessionFile,
 } from '../../session-archive-store'
+import {
+  sweepWorkspaceAutoArchive,
+  syncPinnedSessionKeys,
+  type AutoArchiveCandidate,
+} from '../../session-auto-archive'
 import type { SessionOnDiskRow } from '../sdk-session'
 import { sessionPreviewText } from '@shared/session-preview-text'
 import type { PiSessionMessage } from '@shared/worker-message'
@@ -67,6 +72,7 @@ import {
   sessionGetMessagesSchema,
   sessionNavigateTreeSchema,
   sessionNewSchema,
+  sessionPinsSyncSchema,
   sessionPrepareSchema,
   sessionTreeSchema,
 } from '../schemas'
@@ -118,12 +124,39 @@ export function registerSessionHandlers(): void {
       return runtime.mode === 'wsl' && !!runtime.distro
         && workspacePathsEqual(wslPathToWindows(runtime.distro, s.cwd), workspaceId)
     })
+    const interrupted = new Map(workerManager.listInterruptedRuns().map((row) => [row.sessionFile, row.orphanedAt]))
+    if (workspaceId && ownedSessions.length > 0) {
+      // 自动归档：超过一周没动静的会话收进「归档对话」。模块内部按工作区节流（1 小时），
+      // 被节流时直接返回 -1，什么都不做。
+      try {
+        const archivedKeysNow = archivedSessionKeys()
+        const candidates: AutoArchiveCandidate[] = ownedSessions.map((s) => ({
+          sessionFile: s.path,
+          activityAt: timeMs(s.lastUserMessageAt) || timeMs(s.modified) || timeMs(s.created),
+          title: resolveSessionListTitle(
+            s.path,
+            deriveSessionTitle(s.firstMessage || '', 60) || s.id.slice(0, 8),
+            s.name,
+          ),
+        }))
+        const swept = await sweepWorkspaceAutoArchive(workspaceId, async () => candidates, {
+          isLive: (file) => workerManager.hasLiveSession(file) || sameSessionFile(getPendingWorkerSessionFile(), file),
+          isInterrupted: (file) => interrupted.has(normalizeSessionKey(file)),
+          alreadyArchived: (file) => archivedKeysNow.has(normalizeSessionKey(file)),
+        })
+        if (swept > 0) {
+          // 归档写入是同步的，下面的统一过滤马上生效；这里只需让索引缓存知道内容变了。
+          await sessionPreviewProcess.invalidateListSessions(workspaceId).catch(() => {})
+        }
+      } catch (error) {
+        console.warn('[session] auto-archive sweep failed:', error instanceof Error ? error.message : error)
+      }
+    }
     // 归档过的会话不占侧栏位置，只在「查看归档对话」里出现。
     const archivedKeys = archivedSessionKeys()
     if (archivedKeys.size > 0) {
       ownedSessions = ownedSessions.filter((s) => !archivedKeys.has(normalizeSessionKey(s.path)))
     }
-    const interrupted = new Map(workerManager.listInterruptedRuns().map((row) => [row.sessionFile, row.orphanedAt]))
     // 侧栏要知道哪些会话是工作团队开出来的（角色会话 / 派发会话），好加个小标记。
     const teamRoles = new Map<string, { role: string; kind: 'role' | 'run' }>()
     if (workspaceId) {
@@ -805,6 +838,12 @@ export function registerSessionHandlers(): void {
     }
     await sessionPreviewProcess.invalidateListSessions(workspace).catch(() => {})
     return { ok: true, sessionFile: sessionFileToRestore, workspaceId: workspace }
+  })
+
+  /** 渲染进程把本机置顶集合整体推过来（开机一次 + 每次变动），自动归档据此跳过置顶会话。 */
+  registerHandlerWithSchema('ipc:session.pins.sync', sessionPinsSyncSchema, async (req) => {
+    syncPinnedSessionKeys(Array.isArray(req.keys) ? req.keys : [])
+    return { ok: true }
   })
 
   /** 归档记录显式清理：只删记录、不碰磁盘文件（文件确认没了之后用）。 */

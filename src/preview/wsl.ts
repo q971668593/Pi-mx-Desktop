@@ -13,6 +13,8 @@ import { annotateExtensionInventory } from '../main/adapter-resource-inventory'
 import { probeExtensions } from '../extension-compat/extension-probe'
 import { prepareAdapterCatalog } from '../extension-compat/adapter-loader'
 import { buildSystemPromptPreview } from '../main/system-prompt-preview'
+import { workspaceFsCreate, workspaceFsListDir, workspaceFsReadText, workspaceFsRename } from '../main/workspace-fs'
+import { workspaceFsSearch } from '../main/workspace-file-search'
 import { encodeWorkerFrame, WORKER_STDIO_ENV, WORKER_WSL_DISTRO_ENV } from '@shared/worker-frame'
 import { wslPathToWindows } from '@shared/wsl-path'
 import type { WorkerIncomingMessage } from '../worker/worker-port-types'
@@ -20,6 +22,8 @@ import { listAvailableModelsWithSdk, listCatalogModelsWithSdk, type ModelEntry }
 import { projectModelForPreview } from '../main/model-preview-projection'
 import { buildSessionContextPreview } from '@shared/session-context-preview'
 import type { PiSessionMessage } from '@shared/worker-message'
+import { runPackageOp, type PackageOpRequest } from './package-ops'
+import { cancelPreviewPolish, startPreviewPolish } from './prompt-polish-ops'
 
 if (process.env[WORKER_STDIO_ENV] !== '1') throw new Error('WSL preview requires stdio mode')
 const distro = process.env[WORKER_WSL_DISTRO_ENV]
@@ -28,6 +32,8 @@ if (!distro) throw new Error('WSL preview requires a distro')
 type WslPreviewRequest = WorkerIncomingMessage & {
   type:
     | 'extensions.probe'
+    | 'extensions.install'
+    | 'packages.op'
     | 'session.list'
     | 'session.getMessages'
     | 'session.tree'
@@ -38,6 +44,14 @@ type WslPreviewRequest = WorkerIncomingMessage & {
     | 'context.preview'
     | 'warm'
     | 'system.prompt'
+    | 'prompt.polish.start'
+    | 'prompt.polish.cancel'
+    // SSH 接线：远程文件系统操作
+    | 'fs.listDir'
+    | 'fs.readText'
+    | 'fs.create'
+    | 'fs.rename'
+    | 'fs.search'
   userDataDir: string
   sdkPath: string
   workspaceId?: string
@@ -121,6 +135,36 @@ async function handleRequest(message: WslPreviewRequest): Promise<void> {
     } else if (message.type === 'pi.settings.get') {
       const sdk = await import(message.sdkPath)
       result = piSettingsSnapshot(sdk.SettingsManager.create(String(message.cwd || '/'), sdk.getAgentDir()))
+    } else if (message.type === 'extensions.install') {
+      // 与上游一致：WSL 预览进程里直跑 SDK 包管理器
+      const m = message as unknown as Record<string, unknown>
+      const sdk = await import(message.sdkPath)
+      const cwd = String(m.cwd || '/')
+      const agentDir = String(m.agentDir || sdk.getAgentDir())
+      const source = String(m.source || '').trim()
+      const local = m.local === true
+      const settingsManager = sdk.SettingsManager.create(cwd, agentDir, { projectTrusted: local })
+      const pkgManager = new sdk.DefaultPackageManager({ cwd, agentDir, settingsManager })
+      await pkgManager.installAndPersist(source, { local })
+      await settingsManager.flush()
+      const targetScope = local ? 'project' : 'global'
+      const errors = settingsManager.drainErrors().filter((entry: { scope: string }) => entry.scope === targetScope)
+      if (errors.length > 0) throw errors[0].error
+      result = { ok: true }
+    } else if (message.type === 'packages.op') {
+      const m = message as unknown as Record<string, unknown>
+      const sdk = await import(message.sdkPath)
+      const out = await runPackageOp(sdk, {
+        op: m.op as PackageOpRequest['op'],
+        cwd: String(m.cwd || '/'),
+        agentDir: String(m.agentDir || sdk.getAgentDir()),
+        source: typeof m.source === 'string' ? m.source : undefined,
+        local: m.local === true,
+      })
+      result = {
+        ...out,
+        packages: out.packages?.map((pkg) => ({ ...pkg, installedPath: pkg.installedPath ? wslPathToWindows(distro, pkg.installedPath) : null })),
+      }
     } else if (message.type === 'pi.settings.set') {
       const sdk = await import(message.sdkPath)
       const manager = sdk.SettingsManager.create(
@@ -130,6 +174,15 @@ async function handleRequest(message: WslPreviewRequest): Promise<void> {
       )
       await applyPiSettingsPatch(manager, (message.patch as Record<string, unknown>) || {})
       result = null
+    } else if (message.type === 'prompt.polish.start') {
+      const sdk = await import(message.sdkPath)
+      startPreviewPolish(sdk, message.sdkPath, message as unknown as Record<string, unknown>, (chunk) => {
+        process.stdout.write(encodeWorkerFrame({ type: 'prompt-polish-stream', ...chunk }) + '\n')
+      })
+      result = { ok: true }
+    } else if (message.type === 'prompt.polish.cancel') {
+      cancelPreviewPolish(String(message.polishId || ''))
+      result = { ok: true }
     } else if (message.type === 'system.prompt') {
       const sdk = await import(message.sdkPath)
       result = await buildSystemPromptPreview(
@@ -138,6 +191,36 @@ async function handleRequest(message: WslPreviewRequest): Promise<void> {
         (message.globalSettings as Record<string, unknown>) || {},
         (message.projectSettings as Record<string, unknown>) || {},
       )
+    } else if (message.type === 'fs.listDir') {
+      result = await workspaceFsListDir({
+        workspaceRoot: String(message.workspaceRoot || message.cwd || '/'),
+        path: message.path != null ? String(message.path) : '.',
+        includeDotfiles: message.includeDotfiles === true,
+      })
+    } else if (message.type === 'fs.readText') {
+      result = await workspaceFsReadText({
+        workspaceRoot: String(message.workspaceRoot || message.cwd || '/'),
+        path: String(message.path || ''),
+        maxBytes: typeof message.maxBytes === 'number' ? message.maxBytes : undefined,
+      })
+    } else if (message.type === 'fs.create') {
+      result = await workspaceFsCreate({
+        workspaceRoot: String(message.workspaceRoot || message.cwd || '/'),
+        relativePath: String(message.relativePath || ''),
+        isDirectory: message.isDirectory === true,
+      })
+    } else if (message.type === 'fs.rename') {
+      result = await workspaceFsRename({
+        workspaceRoot: String(message.workspaceRoot || message.cwd || '/'),
+        relativePath: String(message.relativePath || ''),
+        newName: String(message.newName || ''),
+      })
+    } else if (message.type === 'fs.search') {
+      result = await workspaceFsSearch({
+        workspaceRoot: String(message.workspaceRoot || message.cwd || '/'),
+        query: String(message.query || ''),
+        maxResults: typeof message.maxResults === 'number' ? message.maxResults : undefined,
+      })
     } else {
       throw new Error(`Unknown WSL preview request: ${String((message as { type?: string }).type)}`)
     }

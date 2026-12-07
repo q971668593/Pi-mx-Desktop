@@ -60,6 +60,7 @@ function fakeSlot(poolKey: string, active = false): WorkerSlot {
     initPromise: null,
     agentTurnActive: active,
     lastIdleAt: Date.now(),
+    lastWorkerEventAt: Date.now(),
     lastForegroundAt: Date.now(),
     sdkFallback: false,
     autoRestartEnabled: true,

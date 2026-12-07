@@ -41,7 +41,8 @@ describe('session goal contract', () => {
     assert.match(manager, /async sendPrompt\([^\n]+\{\s*await this\.dispatchPrompt\('prompt', text, sessionFile\)/)
     assert.match(manager, /async followUp\([^\n]+\{\s*await this\.dispatchPrompt\('followUp', text, sessionFile\)/)
     assert.match(manager, /private async dispatchPrompt\([^\n]+\{[^}]*await this\.pushGoalBeforeTurn\([^\n]+\)[\s\S]*?await this\.requestOnSlot\(slot, type,/)
-    assert.match(manager, /async steer\([^\n]+\{\s*await this\.pushGoalBeforeTurn\(sessionFile\)\s*await this\.request\('steer',/)
+    // steer 先归一化 sessionFile 成 key，再推目标——渲染层路径可能带大写盘符。
+    assert.match(manager, /async steer\([^\n]+\{[\s\S]{0,400}?await this\.pushGoalBeforeTurn\((?:sessionFile|key)\)[\s\S]{0,200}?await this\.request\(.steer.,/)
   })
 
   it('brakes the auto loop after three rounds without progress', () => {

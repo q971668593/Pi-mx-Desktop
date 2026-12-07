@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { hydrateBackgroundFromSettings } from '@renderer/lib/theme/background-layer'
 import { ErrorBoundary } from '@renderer/components/app/error-boundary'
 import { MainLayoutShell } from '@renderer/components/app/main-layout-shell'
@@ -12,7 +13,7 @@ import { SessionPaneView } from '@renderer/components/app/session-pane-view'
 import { TopBar } from '@renderer/components/app/top-bar'
 import { ImmersiveChrome } from '@renderer/components/app/immersive-chrome'
 import { useUIStore } from '@renderer/stores/ui-store'
-import { onAppEvent, onWorkerExit, onNotificationOpenSession, ipcClient } from '@renderer/lib/ipc-client'
+import { onAppEvent, onWorkerExit, onNotificationOpenSession, onSessionRecovery, ipcClient } from '@renderer/lib/ipc-client'
 import { handleNotificationOpenSession } from '@renderer/lib/notification-open-session'
 
 import { activateWorkspace } from '@renderer/lib/activate-workspace'
@@ -44,6 +45,7 @@ import {
 import { CommandPalette, ShortcutsHelpSheet } from '@renderer/features/shell/command-palette'
 import { EmptyState } from '@renderer/components/ui/empty-state'
 import { AppUpdateHost } from '@renderer/lib/app-update-notify'
+import { useCanvasEvents } from '@renderer/features/canvas/use-canvas-events'
 import { PythonRuntimeSetupHost } from '@renderer/lib/python-runtime-notify'
 import { CloseDecisionDialog } from '@renderer/components/ui/close-decision-dialog'
 import { StatusBar } from '@renderer/features/shell/status-bar'
@@ -60,6 +62,7 @@ import { applyUiZoom, readUiZoom } from '@renderer/lib/ui-zoom'
 import { matchShortcut, readShortcutBindings } from '@renderer/lib/shortcut-bindings'
 import { useTerminalShortcut } from '@renderer/features/terminal/terminal-drawer'
 import { useBrowserHelpAttention } from '@renderer/features/browser/use-help-attention'
+import { useDelegateAttentionPolling } from '@renderer/features/team-board/use-delegate-attention-polling'
 import { OPEN_SETTINGS_PAGE_EVENT } from '@renderer/lib/settings-navigation'
 import type { ForkSource } from '@renderer/lib/session-fork'
 
@@ -119,6 +122,10 @@ export default function App() {
   }, [])
   const browserPanelEnabled = !!rightPanelPrefs.browser
   useBrowserHelpAttention(browserPanelEnabled)
+  useDelegateAttentionPolling()
+  // canvas 事件订阅全局挂在 app 层：面板关闭时 AI 侧 canvas_* 工具调用也能投影画布
+  // （面板内的重复挂载已移除，只能有一处，见 05-canvas.md 接线清单）。
+  useCanvasEvents()
   const browserWasEnabled = useRef(browserPanelEnabled)
   useEffect(() => {
     // Turning the experimental browser panel off releases every tab in Main.
@@ -301,6 +308,16 @@ export default function App() {
     const goalLoop = installGoalAutoLoop()
     const unsubEvents = onAppEvent((event) => {
       goalLoop.observe(event)
+      if (event.type === 'session-model-apply-failed') {
+        // A cold-session model pick could not be applied when the worker bound: surface it once
+        // per pick so the user understands why the reply used the previous model.
+        const modelKey = `${event.provider}/${event.modelId}`
+        toast.warning(t('composer:toast.modelApplyFailed', { model: modelKey }), {
+          duration: 12_000,
+          id: `model-apply-failed:${event.sessionFile}:${modelKey}`,
+        })
+        return
+      }
       if (event.type === 'sdk-runtime-changed' || event.type === 'adapter-catalog-changed') {
         invalidateAdapterSnapshots()
         invalidateRightPanelCatalog()
@@ -355,6 +372,24 @@ export default function App() {
     const unsubNotify = onNotificationOpenSession((payload) => {
       void handleNotificationOpenSession(payload)
     })
+    // 崩溃自愈状态：恢复进行中不给打扰（用户在等的会话会自己活过来），
+    // 失败/放弃必须给明确诊断——「为什么没恢复、接下来怎么办」要一眼看懂。
+    const unsubRecovery = onSessionRecovery((notice) => {
+      const shortFile = notice.sessionFile?.split(/[\\/]/).pop() ?? ''
+      if (notice.phase === 'resume-triggered') {
+        toast.success(t('recovery.resumedToast'), { duration: 4000 })
+      } else if (notice.phase === 'giveup') {
+        toast.error(notice.diagnosis ?? t('recovery.giveupFallback'), {
+          duration: 12000,
+        })
+      } else if (notice.phase === 'resume-failed') {
+        toast.warning(notice.diagnosis ?? t('recovery.resumeFailedFallback'), {
+          duration: 8000,
+        })
+      } else if (notice.phase === 'respawn-idle' && notice.reason === 'boot-orphan-detected') {
+        toast.info(t('recovery.bootOrphanHint', { file: shortFile }), { duration: 8000 })
+      }
+    })
     // Settings → Usage: a session row opens that session.
     const onOpenSession = (e: Event) => {
       const d = (e as CustomEvent<{ workspaceId?: string; sessionFile?: string }>).detail
@@ -371,6 +406,7 @@ export default function App() {
       unsubEvents()
       unsubExit()
       unsubNotify()
+      unsubRecovery()
     }
   }, [setWorkspace])
 

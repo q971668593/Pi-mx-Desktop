@@ -69,6 +69,7 @@ function makeSlot(file: string | null, handler: Handler, poolKey = file ? key(fi
     initPromise: null,
     agentTurnActive: false,
     lastIdleAt: Date.now(),
+    lastWorkerEventAt: Date.now(),
     lastForegroundAt: Date.now(),
     sdkFallback: false,
     autoRestartEnabled: true,

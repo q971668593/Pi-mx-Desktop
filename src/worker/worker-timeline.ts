@@ -207,6 +207,32 @@ export function timelineItemsFromBranchPath(path: unknown[]): Array<Record<strin
     const m = e.message
     const content = m.content || []
 
+    // SDK `bashExecution` 行（用户在 composer 输入 `!`/`!!` 执行的 shell 命令）：
+    // 回放时还原成 shell 时间线卡片，否则刷新/切回会话后命令和输出全部消失。
+    if (m.role === 'bashExecution') {
+      const bash = m as {
+        command?: string
+        output?: string
+        exitCode?: number | null
+        cancelled?: boolean
+        excludeFromContext?: boolean
+      }
+      items.push({
+        id: nextHistId(),
+        type: 'shell',
+        text: bash.command || '',
+        toolPhase: 'end',
+        toolOutput: bash.output || '',
+        shellExitCode: bash.exitCode ?? null,
+        shellCancelled: bash.cancelled === true,
+        shellExcluded: bash.excludeFromContext === true,
+        isError: (bash.exitCode ?? 0) !== 0 || bash.cancelled === true,
+        timestamp: ts,
+        sessionEntryId: sid,
+      })
+      continue
+    }
+
     if (m.role === 'user') {
       const text = normalizeUserMessageDisplayText(extractText(m))
       // Keep empty user only if we have an entry id (rare); normally require text.

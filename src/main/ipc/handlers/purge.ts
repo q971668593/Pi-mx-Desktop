@@ -1,14 +1,34 @@
 import { dialog, BrowserWindow } from 'electron'
 import { readFileSync } from 'node:fs'
 import { registerHandler, registerHandlerWithSchema } from '../registry'
-import { purgeSetEnabledSchema, purgeSetModeSchema } from '../schemas'
+import {
+  purgeReadVersionsSchema,
+  purgeRestoreVersionSchema,
+  purgeSaveTemplateSchema,
+  purgeSaveVersionSchema,
+  purgeSetEnabledSchema,
+  purgeSetModeSchema,
+  purgeSetPersonaSchema,
+  purgeSetPrimerSchema,
+  purgeSetSessionSchema,
+  purgeSetStrengthSchema,
+  purgeSetThinkingSchema,
+} from '../schemas'
 import {
   ensurePurgeInstalled,
   getPurgeState,
   importPurgePersona,
+  listPurgeSessions,
+  savePersonaTemplate,
   setPurgeEnabled,
   setPurgeMode,
+  setPurgePersona,
+  setPurgePrimer,
+  setPurgeSession,
+  setPurgeStrength,
+  setPurgeThinking,
 } from '../../purge/controller'
+import { listPurgeVersions, readCurrentPersonaText, readPurgeVersions, restorePurgeVersion, savePurgeVersion } from '../../purge/versions'
 
 /** 装 + 读：设置页每次打开都先补装一次，升级后不用手动找文件。 */
 function stateAfterEnsure() {
@@ -26,6 +46,42 @@ export function registerPurgeHandlers(): void {
   })
 
   registerHandlerWithSchema('ipc:purge.setMode', purgeSetModeSchema, async (req) => setPurgeMode(req.mode))
+
+  // ── 上游合并新增：思考引导 / primer 示范 / 强度档 / 模板槽 / 按会话覆写 ──
+  registerHandlerWithSchema('ipc:purge.setThinking', purgeSetThinkingSchema, async (req) => setPurgeThinking(req.thinking))
+
+  registerHandlerWithSchema('ipc:purge.setPrimer', purgeSetPrimerSchema, async (req) => setPurgePrimer(req.primer))
+
+  registerHandlerWithSchema('ipc:purge.setStrength', purgeSetStrengthSchema, async (req) => setPurgeStrength(req.strength))
+
+  registerHandlerWithSchema('ipc:purge.setPersona', purgeSetPersonaSchema, async (req) => setPurgePersona(req.personaId))
+
+  registerHandlerWithSchema('ipc:purge.saveTemplate', purgeSaveTemplateSchema, async (req) =>
+    savePersonaTemplate(req.personaId, req.text ?? ''),
+  )
+
+  registerHandler('ipc:purge.listSessions', async () => ({ sessions: listPurgeSessions() }))
+
+  registerHandlerWithSchema('ipc:purge.setSession', purgeSetSessionSchema, async (req) => {
+    const sessions = setPurgeSession(req.sessionFile, {
+      enabled: req.enabled,
+      mode: req.mode,
+      personaId: req.personaId,
+      clear: req.clear,
+    })
+    return { ok: true, sessions }
+  })
+
+  // ── 人设版本快照（吸收自 dsh-jailbreak-workflow）：保存 / 对比 / 回切 ──
+  registerHandler('ipc:purge.listVersions', async () => listPurgeVersions())
+
+  registerHandlerWithSchema('ipc:purge.saveVersion', purgeSaveVersionSchema, async (req) => savePurgeVersion(req.note ?? ''))
+
+  registerHandlerWithSchema('ipc:purge.restoreVersion', purgeRestoreVersionSchema, async (req) => restorePurgeVersion(req.id))
+
+  registerHandlerWithSchema('ipc:purge.readVersions', purgeReadVersionsSchema, async (req) => readPurgeVersions(req.ids))
+
+  registerHandler('ipc:purge.readPersona', async () => readCurrentPersonaText())
 
   registerHandler('ipc:purge.reinstall', async () => {
     const install = ensurePurgeInstalled()

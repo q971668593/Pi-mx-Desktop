@@ -1,7 +1,20 @@
 import { app } from 'electron'
+import { randomUUID } from 'node:crypto'
 import { contentText, type AssistantMessage, type Context } from '@earendil-works/pi-ai'
 import { getActiveSdkModule } from './ipc/sdk-session'
 import { configStore } from './config-store'
+
+/**
+ * 默认插件调用的会话亲和 ID。
+ * opencode-go 网关要求带 x-opencode-session 才能路由（缺了就 400 MissingSessionID），
+ * SDK 里只有当 options.sessionId 有值时才会自动带上这个头，所以这里给一个进程内稳定的 UUID。
+ * 非 opencode 的模型会忽略它，不影响其它渠道。
+ */
+let cachedPluginSessionId: string | null = null
+function getPluginSessionId(): string {
+  if (!cachedPluginSessionId) cachedPluginSessionId = randomUUID()
+  return cachedPluginSessionId
+}
 
 export type PluginModelSelection = { provider: string; modelId: string; thinkingLevel?: import('@shared/model-thinking-levels').ModelThinkingLevel } | null
 
@@ -30,7 +43,7 @@ export async function completeWithPluginModel(input: {
   const selected = normalizePluginModel(configStore.get('pluginModel'))
   if (!selected) return { ok: false, error: 'plugin_model_missing' }
   const sdk = await getActiveSdkModule(app.getPath('userData')) as {
-    ModelRuntime?: { create?: (options?: { refreshOnCreate?: boolean }) => Promise<{ getModel: (provider: string, id: string) => unknown; completeSimple: (model: unknown, context: Context, options?: { maxTokens?: number; temperature?: number; reasoning?: Exclude<NonNullable<PluginModelSelection>['thinkingLevel'], 'off'> }) => Promise<AssistantMessage> }> }
+    ModelRuntime?: { create?: (options?: { refreshOnCreate?: boolean }) => Promise<{ getModel: (provider: string, id: string) => unknown; completeSimple: (model: unknown, context: Context, options?: { maxTokens?: number; temperature?: number; reasoning?: Exclude<NonNullable<PluginModelSelection>['thinkingLevel'], 'off'>; sessionId?: string }) => Promise<AssistantMessage> }> }
   }
   if (typeof sdk.ModelRuntime?.create !== 'function') return { ok: false, error: 'plugin_model_unavailable' }
   const runtime = await sdk.ModelRuntime.create({ refreshOnCreate: false })
@@ -47,6 +60,7 @@ export async function completeWithPluginModel(input: {
   const message = await runtime.completeSimple(model, context, {
     maxTokens: Number.isFinite(modelLimit) && modelLimit > 0 ? Math.min(requestedTokens, modelLimit) : requestedTokens,
     temperature: input.temperature ?? 0.2,
+    sessionId: getPluginSessionId(),
     ...(selected.thinkingLevel && selected.thinkingLevel !== 'off' ? { reasoning: selected.thinkingLevel } : {}),
   })
   if (message.stopReason === 'error' || message.errorMessage) {

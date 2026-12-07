@@ -11,14 +11,19 @@ import { useUIStore } from '@renderer/stores/ui-store'
 import { useExtensionUIStore } from '@renderer/stores/extension-ui-store'
 import { ensureAvailableModels } from '@renderer/lib/available-models-cache'
 import { commitSessionDisplayMeta } from '@renderer/lib/session-display-meta'
+import { trackPendingSessionConfig } from '@renderer/lib/session-config-barrier'
 import { sessionFilesEqual } from '@renderer/lib/session-file-key'
 import { enterBlankSession } from '@renderer/lib/blank-session-transition'
 import { draftModelThinking } from './thinking-level-actions'
+import { copyLastAssistant, exportSession, importSession, showSessionInfo } from '@renderer/features/cli/cli-actions'
 
 /** App-native builtins handled directly in the renderer (not forwarded as plain prompt text). */
 const APP_BUILTIN = new Set([
   'model', 'thinking', 'clear', 'compact', 'new', 'fork', 'clone',
-  'help', 'settings', 'review', 'run', 'tree', 'skills', 'prompts', 'purge',
+  'help', 'settings', 'review', 'run', 'tree', 'skills', 'prompts', 'inject',
+  // 终端 CLI 对等命令（第一期）：导出/导入/会话信息/复制最后回复。
+  // 本命令是「提示词注入」/inject，与破甲扩展的 /purge 语义不同，故改名避开路由冲突。/share /login 等留第二期。
+  'export', 'import', 'session', 'copy',
 ])
 
 export function isExecutableBuiltin(input: string): boolean {
@@ -86,12 +91,10 @@ export async function executeSlashCommand(
           store.setRunState(draftModelThinking(requestedModel, selected?.availableThinkingLevels, store.runState.thinkingLevel))
           return true
         }
-        const response = await ipcClient.invoke('model.set', {
-          sessionId: '',
+        const response = await trackPendingSessionConfig(
           sessionFile,
-          provider,
-          modelId,
-        })
+          ipcClient.invoke('model.set', { sessionId: '', sessionFile, provider, modelId }),
+        )
         // Lands on the session the command ran in, even if the view switched while it awaited.
         const confirmed = { model: response.modelId, thinkingLevel: response.thinkingLevel }
         useUIStore.getState().setSessionRunState(sessionFile, { ...confirmed, availableThinkingLevels: response.availableThinkingLevels })
@@ -118,11 +121,10 @@ export async function executeSlashCommand(
         const sessionFile = store.historySessionFile
         const sessionKey = store.viewSessionKey ?? ''
         if (sessionFile) {
-          await ipcClient.invoke('thinkingLevel.set', {
-            sessionId: '',
+          await trackPendingSessionConfig(
             sessionFile,
-            level: arg,
-          })
+            ipcClient.invoke('thinkingLevel.set', { sessionId: '', sessionFile, level: arg }),
+          )
         }
         commitSessionDisplayMeta(sessionFile, { thinkingLevel: arg })
         useUIStore.getState().setSessionRunState(sessionFile ?? sessionKey, { thinkingLevel: arg })
@@ -198,7 +200,7 @@ export async function executeSlashCommand(
     case 'run': { setActivePanel('run'); toast.info('已切换到 Run 面板'); return true }
     case 'tree': { useUIStore.getState().focusRightPanel('tree'); return true }
     case 'settings': { toast.info('请从左侧栏打开设置'); return true }
-    case 'purge': {
+    case 'inject': {
       const workspaceId = useUIStore.getState().currentWorkspace || ''
       try {
         if (arg === 'off' || arg === 'revert') {
@@ -225,6 +227,10 @@ export async function executeSlashCommand(
       }
       return true
     }
+    case 'export': { await exportSession(arg.toLowerCase().endsWith('.jsonl') || arg.toLowerCase() === 'jsonl' ? 'jsonl' : 'html'); return true }
+    case 'import': { await importSession(); return true }
+    case 'session': { await showSessionInfo(); return true }
+    case 'copy': { await copyLastAssistant(); return true }
     case 'skills':
     case 'prompts':
     case 'help': {

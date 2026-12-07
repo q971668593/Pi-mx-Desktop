@@ -32,9 +32,10 @@ type AuthProviderInfo = {
   apiKey: { supported: boolean; methodName?: string }
 }
 
+// `openai` 的订阅登录已下线（只保留 `openai-codex` 官方通道），引导页不再推荐它。
+// OpenAI API Key 用户仍可在设置里用预设手动添加，不受影响。
 const POPULAR_PROVIDER_ORDER = [
   'openai-codex',
-  'openai',
   'anthropic',
   'github-copilot',
   'deepseek',

@@ -51,6 +51,12 @@ One to three blocks per answer is normal. Never wrap the whole answer in blocks.
 | Values over time / across categories | `chart` `line` / `bar` / `area` |
 | Ranking, long category names | `chart` `horizontal-bar` |
 | Share of a whole (≤8 slices) | `chart` `donut` / `pie` |
+| Skill/能力 multi-axis profile | `chart` `radar` |
+| Conversion funnel stages | `chart` `funnel` |
+| Single-percentage progress ring | `chart` `radial` |
+| Math curves / implicit equations | `function-plot` |
+| Multiple images to browse | `image-gallery` |
+| Interactive what-if with live controls | `panel` (Live) |
 | Two measures with different units | `chart` bars + a `line` series on `axis: "right"` |
 | Many rows, several columns to sort or search | `data-table` |
 | Links, articles, repos, options with a summary | `card-grid` |
@@ -85,12 +91,24 @@ bad (red) — so a falling churn rate is `"delta": "-0.6pt", "trend": "up"`. Omi
 sign already means good/bad. `history` draws a sparkline.
 
 ### chart — SVG chart
-`title?`, `type: "line"|"bar"|"area"|"horizontal-bar"|"pie"|"donut"|"scatter"`, `x?: string[]`
+`title?`, `type: "line"|"bar"|"area"|"horizontal-bar"|"pie"|"donut"|"scatter"|"radar"|"funnel"|"radial"`, `x?: string[]`
 (category labels; for scatter numeric strings), `series: [{ name, data: (number|null)[],
 type?: "line"|"bar"|"area", axis?: "left"|"right" }]` (1–12 series, ≤500 points), `unit?`,
-`rightUnit?`, `stacked?: boolean`, `height?: 160–420`.
+`rightUnit?`, `stacked?: boolean`, `percent?: boolean` (percentage stacking, requires `stacked`), `height?: 160–420`.
 - Mixed charts: set a per-series `type` (e.g. bars + a line on `axis: "right"`).
 - Pie/donut: one series with `x` labels, or several series with one value each.
+- `radar`: axes come from `x`, each series is one profile. `funnel`: one series of stage values
+  with `x` stage labels. `radial`: a single-value series renders as a progress ring.
+
+### function-plot — math curves (≤8)
+`title?`, `functions: [{ expr }]`, `x?: [min,max]`, `y?: [min,max]`. Each `expr` is `y = f(x)`,
+`x = g(y)` or an implicit equation `lhs = rhs` (write `*` explicitly: `2*x`). Supports KaTeX-style
+labels, zoom and pan.
+
+### image-gallery — image grid with lightbox (≤30)
+`title?`, `images: [{ src, alt?, caption?, source?, url? }]`. `src` must be a verified `https:`
+(or `data:image/`/`blob:`) URL from context — never fabricate image URLs. Clicking opens a
+lightbox with prev/next, download and open-source. A single image belongs in plain Markdown.
 
 ### data-table — sortable, searchable, paged, CSV export
 `title?`, `columns?: [{ key, label?, type?: "string"|"number"|"date"|"boolean" }]`,
@@ -121,6 +139,28 @@ name, start: "YYYY-MM-DD", end?: "YYYY-MM-DD" (inclusive), duration?: days, prog
 0–100, group?, dependsOn?: id | id[], milestone?: boolean }]`.
 Give either `end` or `duration` (default 1 day). A milestone is a single date. Tasks sharing a
 `group` are collapsible; `dependsOn` draws arrows.
+
+### panel — Live interactive panel (state + computed + children)
+Use only when controls/state drive live formulas or linked widgets; otherwise prefer a catalog
+component. `panel` supports `state` (initial JSON), `computed` (unbraced formulas, must be
+acyclic) and `children` (primitives or catalog components without `id`).
+- Templates: `"{expr}"` evaluates live (a sole `{expr}` keeps its raw type); `{{`/`}}` are literals.
+- Expressions: numbers, strings, `+ - * / % ^`, comparisons, `&& || !`, `a?b:c`, `obj.k`,
+  `list[i]`, and fns `abs sqrt floor ceil round min max pow clamp range sum avg len contains sin cos tan log ln exp pi e`.
+- Per-point: chart `series[].data: "{expr(x,i)}"`; data-table/card-grid `where: "{cond(row,i)}"`.
+- Layout primitives: `panel{title?,description?}`, `row`, `stack`, `grid{columns?:1-4}`, `card{title?}`,
+  `tabs{items,bind?}`, `collapse{title,open?}`, `divider`.
+- Display: `text{text,tone?,size?}`, `stat{label,value,unit?,note?,precision?,highlight?,tone?}`,
+  `badge{text,tone?}`, `progress{value,max?,label?,tone?}`, `callout{text,title?,tone?}`,
+  `formula{expr,name?,unit?,precision?,label?,with?}`, `scene{width?,height?,shapes:[{type:rect|circle|line|arrow|text,...coords,label?,tone?}]}`.
+- Controls (`bind` → state key; `tone`: default|muted|positive|negative|warning|info): `slider{bind,label,min,max,step?,unit?}`,
+  `select{bind,label,options}`, `segmented{bind,label?,options}`, `switch{bind,label}`,
+  `input{bind,label,type?,placeholder?}`, `button{label?,ask|set|copy,variant?}` — a `button` with
+  `ask` sends that template back as a user follow-up question.
+
+```pi-ui
+{"component":"panel","id":"loan","title":"房贷试算","state":{"amount":100,"years":30},"computed":{"r":"3.5/1200","n":"years*12","m":"amount*10000*r*(1+r)^n/((1+r)^n-1)"},"children":[{"component":"slider","bind":"amount","label":"贷款(万)","min":10,"max":500},{"component":"slider","bind":"years","label":"年限","min":5,"max":30},{"component":"stat","label":"月供","value":"{round(m)}","unit":"元","highlight":true},{"component":"chart","type":"line","x":"{range(1,years)}","series":[{"name":"剩余本金(万)","data":"{amount*((1+r)^n-(1+r)^(x*12))/((1+r)^n-1)}"}]}]}
+```
 
 ## Examples
 

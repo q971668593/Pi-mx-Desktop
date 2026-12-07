@@ -4,10 +4,10 @@
 > 事实源：`src/main/**/*.ts` 中的 `registerHandler` / `registerHandlerWithSchema` 调用。
 > 手写文档在 `doc/IPC-CONTRACTS.md`；本文件保证「代码里注册了什么」与「文档里写了什么」不会漂移。
 
-- invoke 通道：**372** 个（唯一）
-- main → renderer 事件通道：**12** 个（唯一）
+- invoke 通道：**423** 个（唯一）
+- main → renderer 事件通道：**13** 个（唯一）
 - 非字面量注册：**0** 处
-- 动态事件通道（通道名非常量，未收录）：**8** 处
+- 动态事件通道（通道名非常量，未收录）：**9** 处
 
 > 事件表只收录字面量发送。`webContents.send(channel, …)` 这类包装器的通道名在运行时才确定，
 > 因此**不能**把下面的数字当成「主进程一共只发这么多事件」；新增包装器请同步登记到 `doc/IPC-CONTRACTS.md`。
@@ -16,13 +16,15 @@
 
 | 域 | 通道数 |
 | --- | ---: |
+| `session` | 36 |
 | `browser` | 35 |
 | `gitBoard` | 32 |
-| `session` | 29 |
 | `workspace` | 22 |
-| `teamBoard` | 19 |
-| `extensions` | 14 |
-| `desktop` | 13 |
+| `teamBoard` | 20 |
+| `desktop` | 16 |
+| `extensions` | 15 |
+| `canvas` | 14 |
+| `purge` | 12 |
 | `remote` | 12 |
 | `feedback` | 9 |
 | `grow` | 9 |
@@ -30,25 +32,27 @@
 | `mcp` | 9 |
 | `model` | 9 |
 | `sessionGoal` | 9 |
+| `prompt` | 8 |
 | `app` | 7 |
-| `asr` | 6 |
-| `pi` | 6 |
-| `prompt` | 6 |
+| `pi` | 7 |
+| `packages` | 6 |
+| `ssh` | 6 |
 | `window` | 6 |
 | `adapter` | 5 |
 | `extension` | 5 |
+| `github` | 5 |
 | `promptInject` | 5 |
-| `purge` | 5 |
 | `resource` | 5 |
 | `sdk` | 5 |
+| `shell` | 5 |
 | `skills` | 5 |
 | `terminal` | 5 |
+| `delegate` | 4 |
 | `git` | 4 |
 | `imageGen` | 4 |
 | `project` | 4 |
 | `python` | 4 |
 | `runtime` | 4 |
-| `shell` | 4 |
 | `clipboard` | 3 |
 | `dialog` | 3 |
 | `notifications` | 3 |
@@ -59,7 +63,6 @@
 | `background` | 2 |
 | `capabilities` | 2 |
 | `commands` | 2 |
-| `delegate` | 2 |
 | `magpie` | 2 |
 | `rewind` | 2 |
 | `rightPanels` | 2 |
@@ -69,6 +72,7 @@
 | `aiActivityGlow` | 1 |
 | `context` | 1 |
 | `link` | 1 |
+| `models` | 1 |
 | `prompts` | 1 |
 | `registry` | 1 |
 | `resources` | 1 |
@@ -76,6 +80,47 @@
 | `usage` | 1 |
 
 ## invoke 通道明细
+
+### session（36）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:session.abortBash` | registerHandler | `src/main/ipc/handlers/session-cli.ts` |
+| `ipc:session.archive` | registerHandler | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.archive.drop` | registerHandler | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.archive.list` | registerHandler | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.archive.restore` | registerHandler | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.bash` | registerHandler | `src/main/ipc/handlers/session-cli.ts` |
+| `ipc:session.branchAnchors` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.clone` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.compact` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.delete` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.export` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.exportFile` | registerHandler | `src/main/ipc/handlers/session-cli.ts` |
+| `ipc:session.fork` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.forkCandidates` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.getMessages` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.importFile` | registerHandler | `src/main/ipc/handlers/session-cli.ts` |
+| `ipc:session.info` | registerHandler | `src/main/ipc/handlers/session-cli.ts` |
+| `ipc:session.interrupted` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.lastAssistantText` | registerHandler | `src/main/ipc/handlers/session-cli.ts` |
+| `ipc:session.list` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.navigateTree` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.new` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.open` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.pins.sync` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.prepare` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.reloadFromDisk` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.rename` | registerHandler | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.restore` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.restoreTurnFile` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.setEphemeralDraft` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.setPendingBind` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.setVisible` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.trash.list` | registerHandler | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.trash.purge` | registerHandler | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.tree` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:session.turnSnapshot` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
 
 ### browser（35）
 
@@ -154,40 +199,6 @@
 | `ipc:gitBoard.unstageAll` | registerHandlerWithSchema | `src/main/ipc/handlers/git-board.ts` |
 | `ipc:gitBoard.worktree` | registerHandlerWithSchema | `src/main/ipc/handlers/git-board.ts` |
 
-### session（29）
-
-| 通道 | 注册方式 | 注册位置 |
-| --- | --- | --- |
-| `ipc:session.archive` | registerHandler | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.archive.drop` | registerHandler | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.archive.list` | registerHandler | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.archive.restore` | registerHandler | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.branchAnchors` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.clone` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.compact` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.delete` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.export` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.fork` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.forkCandidates` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.getMessages` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.interrupted` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.list` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.navigateTree` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.new` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.open` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.prepare` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.reloadFromDisk` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.rename` | registerHandler | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.restore` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.restoreTurnFile` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.setEphemeralDraft` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.setPendingBind` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.setVisible` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.trash.list` | registerHandler | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.trash.purge` | registerHandler | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.tree` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:session.turnSnapshot` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-
 ### workspace（22）
 
 | 通道 | 注册方式 | 注册位置 |
@@ -215,7 +226,7 @@
 | `ipc:workspace.tasks.get` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-tasks.ts` |
 | `ipc:workspace.tasks.save` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-tasks.ts` |
 
-### teamBoard（19）
+### teamBoard（20）
 
 | 通道 | 注册方式 | 注册位置 |
 | --- | --- | --- |
@@ -230,6 +241,7 @@
 | `ipc:teamBoard.intervene` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 | `ipc:teamBoard.merge` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 | `ipc:teamBoard.prompt` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
+| `ipc:teamBoard.resumeRun` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 | `ipc:teamBoard.reviewVerdict` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 | `ipc:teamBoard.roleSession` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 | `ipc:teamBoard.roles.save` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
@@ -239,11 +251,33 @@
 | `ipc:teamBoard.task.create` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 | `ipc:teamBoard.taskStatus` | registerHandlerWithSchema | `src/main/ipc/handlers/team-board.ts` |
 
-### extensions（14）
+### desktop（16）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:desktop.appName` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.cleanupIdleResources` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.crashCopy` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.createGitWorktree` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.createGitWorktreeV2` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-worktrees.ts` |
+| `ipc:desktop.gitWorktrees` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.gitWorktreesDetail` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-worktrees.ts` |
+| `ipc:desktop.killTerminal` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.killWorker` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.launchWorktreeTask` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-worktrees.ts` |
+| `ipc:desktop.pairingCode` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.pickFolder` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.removeGitWorktree` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.setBadge` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.setSleepBlock` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:desktop.status` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+
+### extensions（15）
 
 | 通道 | 注册方式 | 注册位置 |
 | --- | --- | --- |
 | `ipc:extensions.checkPackageUpdates` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
+| `ipc:extensions.install` | registerHandlerWithSchema | `src/main/ipc/handlers/packages.ts` |
 | `ipc:extensions.installCapabilityPackage` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
 | `ipc:extensions.installPackage` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
 | `ipc:extensions.list` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
@@ -258,23 +292,41 @@
 | `ipc:extensions.translate` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
 | `ipc:extensions.updatePackage` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
 
-### desktop（13）
+### canvas（14）
 
 | 通道 | 注册方式 | 注册位置 |
 | --- | --- | --- |
-| `ipc:desktop.appName` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.cleanupIdleResources` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.crashCopy` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.createGitWorktree` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.gitWorktrees` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.killTerminal` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.killWorker` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.pairingCode` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.pickFolder` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.removeGitWorktree` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.setBadge` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.setSleepBlock` | registerHandlerWithSchema | `src/main/ipc/handlers/desktop-chrome.ts` |
-| `ipc:desktop.status` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
+| `ipc:canvas.adb.input` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.adb.listDevices` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.adb.startStream` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.adb.stopStream` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.captureSurface` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.file.read` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.file.unwatch` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.file.watch` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.media.pick` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.media.register` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.media.revoke` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.prototype.compile` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.svgToPng` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+| `ipc:canvas.toolResponse` | registerHandlerWithSchema | `src/main/ipc/handlers/canvas.ts` |
+
+### purge（12）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:purge.choosePersona` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.getState` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.listSessions` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.reinstall` | registerHandler | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.saveTemplate` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setEnabled` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setMode` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setPersona` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setPrimer` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setSession` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setStrength` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
+| `ipc:purge.setThinking` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
 
 ### remote（12）
 
@@ -377,6 +429,19 @@
 | `ipc:sessionGoal.setAutoRun` | registerHandlerWithSchema | `src/main/ipc/handlers/session-goal.ts` |
 | `ipc:sessionGoal.toggleCriterion` | registerHandlerWithSchema | `src/main/ipc/handlers/session-goal.ts` |
 
+### prompt（8）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:prompt.abort` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
+| `ipc:prompt.dequeueClearQueue` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
+| `ipc:prompt.flushQueue` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
+| `ipc:prompt.followUp` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
+| `ipc:prompt.polish.cancel` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt-polish.ts` |
+| `ipc:prompt.polish.start` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt-polish.ts` |
+| `ipc:prompt.send` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
+| `ipc:prompt.steer` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
+
 ### app（7）
 
 | 通道 | 注册方式 | 注册位置 |
@@ -389,38 +454,39 @@
 | `ipc:app.openRelease` | registerHandler | `src/main/ipc/handlers/settings.ts` |
 | `ipc:app.shellReady` | registerHandler | `src/main/ipc/handlers/desktop-chrome.ts` |
 
-### asr（6）
-
-| 通道 | 注册方式 | 注册位置 |
-| --- | --- | --- |
-| `ipc:asr.builtinStatus` | registerHandler | `src/main/ipc/handlers/asr.ts` |
-| `ipc:asr.detectBinary` | registerHandler | `src/main/ipc/handlers/asr.ts` |
-| `ipc:asr.importCodexAccessToken` | registerHandler | `src/main/ipc/handlers/asr.ts` |
-| `ipc:asr.probeCodexAuth` | registerHandler | `src/main/ipc/handlers/asr.ts` |
-| `ipc:asr.testConnection` | registerHandler | `src/main/ipc/handlers/asr.ts` |
-| `ipc:asr.transcribe` | registerHandler | `src/main/ipc/handlers/asr.ts` |
-
-### pi（6）
+### pi（7）
 
 | 通道 | 注册方式 | 注册位置 |
 | --- | --- | --- |
 | `ipc:pi.getInfo` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
+| `ipc:pi.models.catalog` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 | `ipc:pi.models.fetch` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 | `ipc:pi.models.get` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 | `ipc:pi.models.set` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 | `ipc:pi.settings.get` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 | `ipc:pi.settings.set` | registerHandlerWithSchema | `src/main/ipc/handlers/pi-sdk.ts` |
 
-### prompt（6）
+### packages（6）
 
 | 通道 | 注册方式 | 注册位置 |
 | --- | --- | --- |
-| `ipc:prompt.abort` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
-| `ipc:prompt.dequeueClearQueue` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
-| `ipc:prompt.flushQueue` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
-| `ipc:prompt.followUp` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
-| `ipc:prompt.send` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
-| `ipc:prompt.steer` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt.ts` |
+| `ipc:packages.checkUpdates` | registerHandlerWithSchema | `src/main/ipc/handlers/packages.ts` |
+| `ipc:packages.install` | registerHandlerWithSchema | `src/main/ipc/handlers/packages.ts` |
+| `ipc:packages.list` | registerHandlerWithSchema | `src/main/ipc/handlers/packages.ts` |
+| `ipc:packages.remove` | registerHandlerWithSchema | `src/main/ipc/handlers/packages.ts` |
+| `ipc:packages.search` | registerHandlerWithSchema | `src/main/ipc/handlers/packages.ts` |
+| `ipc:packages.update` | registerHandlerWithSchema | `src/main/ipc/handlers/packages.ts` |
+
+### ssh（6）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:ssh.connect` | registerHandlerWithSchema | `src/main/ipc/handlers/ssh.ts` |
+| `ipc:ssh.listHosts` | registerHandler | `src/main/ipc/handlers/ssh.ts` |
+| `ipc:ssh.listRemoteDir` | registerHandlerWithSchema | `src/main/ipc/handlers/ssh.ts` |
+| `ipc:ssh.probeHost` | registerHandlerWithSchema | `src/main/ipc/handlers/ssh.ts` |
+| `ipc:ssh.removeHost` | registerHandlerWithSchema | `src/main/ipc/handlers/ssh.ts` |
+| `ipc:ssh.saveHost` | registerHandlerWithSchema | `src/main/ipc/handlers/ssh.ts` |
 
 ### window（6）
 
@@ -453,6 +519,16 @@
 | `ipc:extension.rememberConfirm` | registerHandler | `src/main/ipc/handlers/extension-ui.ts` |
 | `ipc:extension.respondUI` | registerHandler | `src/main/ipc/handlers/extension-ui.ts` |
 
+### github（5）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:github.accountStatus` | registerHandler | `src/main/ipc/handlers/github.ts` |
+| `ipc:github.branchPr` | registerHandlerWithSchema | `src/main/ipc/handlers/github.ts` |
+| `ipc:github.listIssues` | registerHandlerWithSchema | `src/main/ipc/handlers/github.ts` |
+| `ipc:github.listPrs` | registerHandlerWithSchema | `src/main/ipc/handlers/github.ts` |
+| `ipc:github.prDetail` | registerHandlerWithSchema | `src/main/ipc/handlers/github.ts` |
+
 ### promptInject（5）
 
 | 通道 | 注册方式 | 注册位置 |
@@ -462,16 +538,6 @@
 | `ipc:promptInject.restoreBackup` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt-inject.ts` |
 | `ipc:promptInject.revert` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt-inject.ts` |
 | `ipc:promptInject.save` | registerHandlerWithSchema | `src/main/ipc/handlers/prompt-inject.ts` |
-
-### purge（5）
-
-| 通道 | 注册方式 | 注册位置 |
-| --- | --- | --- |
-| `ipc:purge.choosePersona` | registerHandler | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.getState` | registerHandler | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.reinstall` | registerHandler | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setEnabled` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
-| `ipc:purge.setMode` | registerHandlerWithSchema | `src/main/ipc/handlers/purge.ts` |
 
 ### resource（5）
 
@@ -493,6 +559,16 @@
 | `ipc:sdk.status` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 | `ipc:sdk.switch` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 
+### shell（5）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:shell.openExternal` | registerHandlerWithSchema | `src/main/ipc/handlers/links.ts` |
+| `ipc:shell.openPath` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-fs.ts` |
+| `ipc:shell.readBinaryPreview` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-fs.ts` |
+| `ipc:shell.readImagePreview` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-fs.ts` |
+| `ipc:shell.showItemInFolder` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-fs.ts` |
+
 ### skills（5）
 
 | 通道 | 注册方式 | 注册位置 |
@@ -512,6 +588,15 @@
 | `ipc:terminal.profiles` | registerHandlerWithSchema | `src/main/ipc/handlers/terminal.ts` |
 | `ipc:terminal.resize` | registerHandlerWithSchema | `src/main/ipc/handlers/terminal.ts` |
 | `ipc:terminal.runTasks` | registerHandlerWithSchema | `src/main/ipc/handlers/terminal.ts` |
+
+### delegate（4）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:delegate.roster` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.runStates` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.sessionFiles` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
+| `ipc:delegate.sessionRuns` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
 
 ### git（4）
 
@@ -557,15 +642,6 @@
 | `ipc:runtime.onboarding.complete` | registerHandlerWithSchema | `src/main/ipc/handlers/runtime-onboarding.ts` |
 | `ipc:runtime.onboarding.get` | registerHandler | `src/main/ipc/handlers/runtime-onboarding.ts` |
 | `ipc:runtime.probe` | registerHandler | `src/main/ipc/handlers/runtime-onboarding.ts` |
-
-### shell（4）
-
-| 通道 | 注册方式 | 注册位置 |
-| --- | --- | --- |
-| `ipc:shell.openExternal` | registerHandlerWithSchema | `src/main/ipc/handlers/links.ts` |
-| `ipc:shell.openPath` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-fs.ts` |
-| `ipc:shell.readImagePreview` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-fs.ts` |
-| `ipc:shell.showItemInFolder` | registerHandlerWithSchema | `src/main/ipc/handlers/workspace-fs.ts` |
 
 ### clipboard（3）
 
@@ -642,13 +718,6 @@
 | `ipc:commands.completions` | registerHandler | `src/main/ipc/handlers/commands-slash.ts` |
 | `ipc:commands.list` | registerHandler | `src/main/ipc/handlers/commands-slash.ts` |
 
-### delegate（2）
-
-| 通道 | 注册方式 | 注册位置 |
-| --- | --- | --- |
-| `ipc:delegate.runStates` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
-| `ipc:delegate.sessionFiles` | registerHandlerWithSchema | `src/main/ipc/handlers/delegate.ts` |
-
 ### magpie（2）
 
 | 通道 | 注册方式 | 注册位置 |
@@ -709,6 +778,12 @@
 | --- | --- | --- |
 | `ipc:link.preview` | registerHandlerWithSchema | `src/main/ipc/handlers/links.ts` |
 
+### models（1）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:models.refreshCatalog` | registerHandlerWithSchema | `src/main/ipc/handlers/packages.ts` |
+
 ### prompts（1）
 
 | 通道 | 注册方式 | 注册位置 |
@@ -744,12 +819,13 @@
 | 通道 | 发送位置 |
 | --- | --- |
 | `ipc:close-requested` | `src/main/window-close-guard.ts` |
-| `ipc:events` | `src/main/secret-store.ts`<br>`src/main/worker-manager.ts` |
+| `ipc:events` | `src/main/canvas/canvas-event-bridge.ts`<br>`src/main/secret-store.ts`<br>`src/main/worker-manager.ts` |
 | `ipc:extension-ui-dismiss` | `src/main/worker-manager-pool.ts` |
 | `ipc:extension-ui-request` | `src/main/worker-manager-pool.ts` |
 | `ipc:git-workspace-changed` | `src/main/git-workspace-watch.ts`<br>`src/main/ipc/handlers/git-branches.ts` |
 | `ipc:model-catalog-changed` | `src/main/index.ts`<br>`src/main/ipc/handlers/model-auth.ts`<br>`src/main/worker-manager.ts` |
 | `ipc:notification-open-session` | `src/main/completion-notification-delivery.ts` |
+| `ipc:session-recovery` | `src/main/worker-manager.ts` |
 | `ipc:worker-exit` | `src/main/worker-manager.ts` |
 | `ipc:worker-fatal` | `src/main/worker-manager.ts` |
 | `notification:focus` | `src/main/completion-notification-delivery.ts` |
@@ -761,6 +837,7 @@
 - `src/main/app-update-download.ts`：`APP_UPDATE_DOWNLOAD_PROGRESS_CHANNEL`
 - `src/main/browser/browser-host.ts`：`BROWSER_EVENT_CHANNEL`
 - `src/main/browser/chrome/index.ts`：`BROWSER_EVENT_CHANNEL`
+- `src/main/ipc/handlers/prompt-polish.ts`：`PROMPT_POLISH_EVENT_CHANNEL`
 - `src/main/ipc/handlers/settings.ts`：`APP_UPDATE_AVAILABLE_CHANNEL`
 - `src/main/remote-host-electron.ts`：`channel`
 - `src/main/terminal/terminal-service.ts`：`channel`

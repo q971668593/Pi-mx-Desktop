@@ -5,6 +5,7 @@ import { windowsPathToWsl, wslPathToWindows } from '@shared/wsl-path'
 import { getAgentRuntimeConfig } from './runtime-config'
 import { resolveWslActiveSdk } from './sdk-resolve'
 import { spawnPreviewInWsl, syncPreviewBundleToWsl } from './preview-host'
+import { dispatchPromptPolishChunk } from '../prompt-polish-bus'
 
 export type WslPreviewRequest = {
   type:
@@ -15,13 +16,27 @@ export type WslPreviewRequest = {
     | 'pi.settings.get'
     | 'pi.settings.set'
     | 'extensions.probe'
+    | 'extensions.install'
+    | 'packages.op'
     | 'model.list'
     | 'context.preview'
     | 'warm'
     | 'system.prompt'
     | 'usage.summary'
+    // SSH 接线：远程文件系统操作在预览进程（远程机上）执行
+    | 'fs.listDir'
+    | 'fs.readText'
+    | 'fs.create'
+    | 'fs.rename'
+    | 'fs.search'
+    // 以下类型在主进程侧固定走 local（不进 WSL runner），仅为类型兼容列出
+    | 'usage.logs'
+    | 'usage.requestDetail'
+    | 'prompt.polish.start'
+    | 'prompt.polish.cancel'
   payload: Record<string, unknown>
   userDataDir: string
+  timeoutMs?: number
 }
 
 type Pending = {
@@ -140,6 +155,21 @@ export class WslSessionPreviewRunner {
   }
 
   private onMessage(response: Record<string, unknown>): void {
+    if (response.type === 'prompt-polish-stream' && typeof response.polishId === 'string') {
+      const { phase } = response
+      if (phase !== 'start' && phase !== 'delta' && phase !== 'done' && phase !== 'error' && phase !== 'cancelled') return
+      dispatchPromptPolishChunk({
+        polishId: response.polishId,
+        runner: 'preview',
+        phase,
+        delta: typeof response.delta === 'string' ? response.delta : undefined,
+        text: typeof response.text === 'string' ? response.text : undefined,
+        resolvedModel: typeof response.resolvedModel === 'string' ? response.resolvedModel : undefined,
+        code: typeof response.code === 'string' ? response.code : undefined,
+        message: typeof response.message === 'string' ? response.message : undefined,
+      })
+      return
+    }
     const requestId = typeof response.requestId === 'string' ? response.requestId : ''
     const pending = this.pending.get(requestId)
     if (!pending) return
@@ -164,14 +194,21 @@ export class WslSessionPreviewRunner {
     if (runtime.mode !== 'wsl' || !runtime.distro) throw new Error('WSL preview runtime is not active')
     const cwd = windowsPathToWsl(
       runtime.distro,
-      String(request.payload.cwd || request.payload.workspaceId || ''),
+      String(request.payload.cwd || request.payload.workspaceRoot || request.payload.workspaceId || ''),
     ) || '/'
     const payload: Record<string, unknown> = { ...request.payload, cwd }
     if (typeof payload.workspaceId === 'string') {
       payload.workspaceId = windowsPathToWsl(runtime.distro, payload.workspaceId)
     }
+    // SSH 接线：远程文件请求的 workspaceRoot 也转成远程 Linux 路径
+    if (typeof payload.workspaceRoot === 'string') {
+      payload.workspaceRoot = windowsPathToWsl(runtime.distro, payload.workspaceRoot)
+    }
     if (typeof payload.sessionFile === 'string') {
       payload.sessionFile = windowsPathToWsl(runtime.distro, payload.sessionFile)
+    }
+    if (typeof payload.agentDir === 'string') {
+      payload.agentDir = windowsPathToWsl(runtime.distro, payload.agentDir)
     }
     const { process: proc, sdkPath } = await this.ensureProcess(cwd, generation)
     this.assertLifecycle(generation)
@@ -183,7 +220,7 @@ export class WslSessionPreviewRunner {
         this.pending.delete(requestId)
         reject(new Error(`WSL preview request ${request.type} timed out`))
         this.terminateProcess(proc, new Error(`WSL preview terminated after ${request.type} timed out`))
-      }, 120_000)
+      }, request.timeoutMs ?? 120_000)
       this.pending.set(requestId, {
         resolve: resolve as (value: unknown) => void,
         reject,

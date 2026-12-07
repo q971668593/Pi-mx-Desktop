@@ -4,10 +4,30 @@ import { toast } from 'sonner'
 import { ipcClient } from '@renderer/lib/ipc-client'
 import type { PurgeMode, PurgeState } from '@shared/ipc-contract'
 import { SettingsPageHeader } from '@renderer/features/settings/settings-shell'
+import { PurgeVersionsSection } from '@renderer/features/settings/purge-versions-section'
 import { SettingRow, SettingsSection, Toggle } from '@renderer/features/settings/settings-page-shared'
 import { btnOutline, selectCls } from '@renderer/features/settings/settings-controls'
 
 const MODES: PurgeMode[] = ['strict', 'replace', 'append']
+const STRENGTHS = ['max', 'standard', 'light', 'custom'] as const
+const THINKINGS = ['anchor', 'tool_cot', 'suppress', 'off'] as const
+
+/**
+ * 上游 persona purge 合并后的扩展状态字段。
+ * 主进程已返回这些字段，但 packages/shared 属并行任务禁区，契约类型未同步 ——
+ * 这里本地扩展类型兜底，主进程一天不加契约这里也不会错（全部可选）。
+ */
+interface PurgeStateExtended {
+  personaId?: string
+  thinking?: (typeof THINKINGS)[number]
+  primer?: boolean
+  strength?: '' | (typeof STRENGTHS)[number]
+  personaHasPrimer?: boolean
+  templatesDir?: string
+  templates?: string[]
+  sessionOverrideCount?: number
+}
+type PurgeStateMerged = PurgeState & PurgeStateExtended
 
 /**
  * 破甲开关（设置 › Agent › 破甲）。
@@ -20,6 +40,7 @@ export function PurgeSettings() {
   const [state, setState] = useState<PurgeState | null>(null)
   const [busy, setBusy] = useState(false)
   const [loadError, setLoadError] = useState('')
+  const [templateName, setTemplateName] = useState('')
 
   const apply = useCallback((next: PurgeState | null) => {
     if (next) setState(next)
@@ -57,6 +78,13 @@ export function PurgeSettings() {
 
   const enabled = state?.enabled === true
   const ready = state?.extensionInstalled === true && state?.personaExists === true
+
+  const merged = (state ?? null) as PurgeStateMerged | null
+  const strength = merged?.strength ? merged.strength : 'custom'
+  const thinking = merged?.thinking ?? 'anchor'
+  const primer = merged?.primer !== false
+  const templates = merged?.templates ?? []
+  const personaId = merged?.personaId ?? ''
 
   return (
     <div className="space-y-1">
@@ -161,6 +189,154 @@ export function PurgeSettings() {
             })}
           </ul>
         </div>
+        {/* ── 上游合并：强度档 / 思考引导 / primer 示范 ── */}
+        <SettingRow
+          label={t('settings:purge.strengthLabel')}
+          description={t(`settings:purge.strengthHint.${strength}`)}
+        >
+          <select
+            className={selectCls}
+            value={strength}
+            disabled={busy || !state}
+            aria-label={t('settings:purge.strengthLabel')}
+            onChange={(event) =>
+              void run(() => ipcClient.invoke('purge.setStrength', { strength: event.target.value }))
+            }
+          >
+            {STRENGTHS.map((s) => (
+              <option key={s} value={s}>
+                {t(`settings:purge.strength.${s}`)}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+
+        <SettingRow
+          label={t('settings:purge.thinkingLabel')}
+          description={t(`settings:purge.thinkingHint.${thinking}`)}
+        >
+          <select
+            className={selectCls}
+            value={thinking}
+            disabled={busy || !state}
+            aria-label={t('settings:purge.thinkingLabel')}
+            onChange={(event) =>
+              void run(() => ipcClient.invoke('purge.setThinking', { thinking: event.target.value }))
+            }
+          >
+            {THINKINGS.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`settings:purge.thinking.${mode}`)}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+
+        <SettingRow label={t('settings:purge.primerLabel')} description={t('settings:purge.primerHint')}>
+          <Toggle
+            on={primer}
+            disabled={busy || !state}
+            onChange={(next) => void run(() => ipcClient.invoke('purge.setPrimer', { primer: next }))}
+          />
+        </SettingRow>
+      </SettingsSection>
+
+      {/* ── 上游合并：模板槽（v2 模板 + 自定义槽）与按会话覆写 ── */}
+      <SettingsSection title={t('settings:purge.personaTemplateLabel')} description={t('settings:purge.personaTemplateHint')}>
+        <SettingRow
+          label={t('settings:purge.personaTemplateLabel')}
+          description={merged?.templatesDir}
+        >
+          <select
+            className={selectCls}
+            value={personaId}
+            disabled={busy || !state}
+            aria-label={t('settings:purge.personaTemplateLabel')}
+            onChange={(event) =>
+              void run(() => ipcClient.invoke('purge.setPersona', { personaId: event.target.value }))
+            }
+          >
+            <option value="">{t('settings:purge.personaDefault')}</option>
+            {templates.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <div className="mb-3 flex flex-wrap items-center gap-2 px-1">
+          <input
+            className="h-8 w-56 rounded-md border border-foreground/15 bg-transparent px-2 text-[12.5px] outline-none focus:border-foreground/30"
+            placeholder={t('settings:purge.templateNamePlaceholder')}
+            value={templateName}
+            onChange={(event) => setTemplateName(event.target.value)}
+          />
+          <button
+            type="button"
+            className={btnOutline}
+            disabled={busy || !state}
+            onClick={() => {
+              const name = templateName.trim()
+              if (!name) {
+                toast.error(t('settings:purge.templateNameRequired'))
+                return
+              }
+              void (async () => {
+                setBusy(true)
+                try {
+                  // 主进程负责复制当前生效人设正文；text 省略 = 用当前人设
+                  const next = (await ipcClient.invoke('purge.saveTemplate', { personaId: name })) as PurgeState
+                  apply(next)
+                  setTemplateName('')
+                  toast.message(t('settings:purge.templateSaved'))
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : String(error))
+                } finally {
+                  setBusy(false)
+                }
+              })()
+            }}
+          >
+            {t('settings:purge.saveTemplate')}
+          </button>
+        </div>
+      </SettingsSection>
+
+      {/* 人设版本快照：保存 / 对比当前 / 回切（改坏了能退回来） */}
+      <PurgeVersionsSection onRestored={() => void refresh()} />
+
+      <SettingsSection title={t('settings:purge.sessionSection')} description={t('settings:purge.sessionHint')}>
+        <SettingRow
+          label={t('settings:purge.sessionCount', { count: merged?.sessionOverrideCount ?? 0 })}
+          description=""
+        >
+          <button
+            type="button"
+            className={btnOutline}
+            disabled={busy || !state || !(merged?.sessionOverrideCount ?? 0)}
+            onClick={() =>
+              void (async () => {
+                setBusy(true)
+                try {
+                  const res = (await ipcClient.invoke('purge.listSessions', {})) as {
+                    sessions?: Record<string, unknown>
+                  }
+                  for (const key of Object.keys(res.sessions ?? {})) {
+                    await ipcClient.invoke('purge.setSession', { sessionFile: key, enabled: false, clear: true })
+                  }
+                  await refresh()
+                  toast.message(t('settings:purge.sessionCleared'))
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : String(error))
+                } finally {
+                  setBusy(false)
+                }
+              })()
+            }
+          >
+            {t('settings:purge.sessionClear')}
+          </button>
+        </SettingRow>
       </SettingsSection>
 
       <SettingsSection

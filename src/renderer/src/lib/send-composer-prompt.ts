@@ -2,6 +2,8 @@ import { ipcClient } from '@renderer/lib/ipc-client'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { currentSessionCapabilities } from '@renderer/lib/session-capabilities'
 import { sessionFilesEqual } from '@renderer/lib/session-file-key'
+import { waitForPendingSessionConfig } from '@renderer/lib/session-config-barrier'
+import { getDisplayMetaGeneration } from '@renderer/lib/session-display-meta'
 
 export async function sendComposerPrompt(text: string): Promise<boolean> {
   const trimmed = text.trim()
@@ -16,6 +18,8 @@ export async function sendComposerPrompt(text: string): Promise<boolean> {
     sessionFile = await materializePendingNewSession(store.currentWorkspace, trimmed)
     sessionId = ''
   }
+  await waitForPendingSessionConfig(sessionFile)
+  const expectedGeneration = getDisplayMetaGeneration()
   const bind = await ipcClient.invoke('prompt.send', {
     sessionId,
     sessionFile,
@@ -25,7 +29,7 @@ export async function sendComposerPrompt(text: string): Promise<boolean> {
   const visibleFile = useUIStore.getState().historySessionFile
   if ((!sessionFile && !visibleFile) || sessionFilesEqual(visibleFile, sessionFile)) {
     const { afterPromptSent } = await import('@renderer/lib/after-prompt-sent')
-    await afterPromptSent(bind).catch((error) => console.warn('Could not refresh the sent prompt view:', error))
+    await afterPromptSent(bind, { sessionFile, expectedGeneration }).catch((error) => console.warn('Could not refresh the sent prompt view:', error))
   }
   return true
 }

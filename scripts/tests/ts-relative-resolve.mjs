@@ -12,6 +12,12 @@ import { fileURLToPath } from 'node:url'
 const HAS_EXTENSION = /\.[cm]?[jt]sx?$|\.json$|\.node$/
 
 export async function resolve(specifier, context, nextResolve) {
+  // .js 后缀但不存在时（TS 源码按编译产物风格写 .js），尝试同名 .ts
+  if ((specifier.startsWith('./') || specifier.startsWith('../')) && /\.js$/.test(specifier)) {
+    const baseJs = new URL(specifier, context.parentURL)
+    const tsCandidate = new URL(baseJs.href.replace(/\.js$/, '.ts'))
+    if (!existsSync(fileURLToPath(baseJs)) && existsSync(fileURLToPath(tsCandidate))) return nextResolve(tsCandidate.href, context)
+  }
   if ((specifier.startsWith('./') || specifier.startsWith('../')) && !HAS_EXTENSION.test(specifier)) {
     const base = new URL(specifier, context.parentURL)
     for (const suffix of ['.ts', '.tsx', '/index.ts']) {

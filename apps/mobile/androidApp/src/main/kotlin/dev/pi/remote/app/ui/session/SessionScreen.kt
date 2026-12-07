@@ -238,6 +238,14 @@ fun SessionScreen(repo: RemoteRepository, sessionKey: String, onBack: () -> Unit
     }
     val maybeLost = stringResource(R.string.maybe_not_sent)
 
+    // 连接/打开失败的通知顺着现有 notice 横幅显示，几秒后自动清掉。
+    LaunchedEffect(sessionKey) {
+        repo.notices.collect { n ->
+            notice = n
+            kotlinx.coroutines.delay(4_000)
+            if (notice == n) notice = null
+        }
+    }
     LaunchedEffect(sessionKey, ready) { repo.openSession(sessionKey) }
     LaunchedEffect(sessionKey, ready, settingsVersion) {
         if (ready) {

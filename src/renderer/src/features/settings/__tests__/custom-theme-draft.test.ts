@@ -58,12 +58,6 @@ function draft(): SettingsDraft {
     rightPanelCatalog: [],
     rightPanelPrefs: {},
     rightPanelOrder: [],
-    asrConfig: {
-      provider: 'codex-asr-builtin',
-      language: 'auto',
-      timeoutMs: 120000,
-      builtinServePort: 18788,
-    },
     agentRuntime: { mode: 'host', distro: null },
     pluginModel: null,
   }
@@ -125,7 +119,6 @@ describe('custom theme settings draft contract', () => {
   })
 
   it('commits the CSS override as one settings value', async () => {
-    invokeMock.mockResolvedValue({ value: draft().asrConfig })
     const { commitSettingsDraft } = await import('../settings-draft')
     const i18n = { language: 'en', changeLanguage: vi.fn() }
 

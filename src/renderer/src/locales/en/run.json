@@ -4,12 +4,21 @@
     "idle": "Idle",
     "idleHint": "No run in progress; send a message and speed and usage appear here.",
     "running": "Running",
+    "starting": "Starting session",
+    "waitingModel": "Waiting for model",
+    "replying": "Writing reply",
     "failed": "Failed",
     "thinking": "Thinking",
     "toolRunning": "Tool",
     "waitingUi": "Waiting for input",
     "retrying": "Retrying",
     "stopping": "Stopping…"
+  },
+  "activity": {
+    "runningTool": "Running {{tool}}",
+    "retryIn": "Retry in {{seconds}}s",
+    "turnSeconds": "{{seconds}}s elapsed",
+    "turnMinutes": "{{minutes}}m {{seconds}}s elapsed"
   },
   "metrics": {
     "tokens": "tokens",

@@ -142,6 +142,100 @@ writeConfig({ enabled: true, mode: 'strict', source: join(agentDir, 'elsewhere.m
   await check('source 可指向外部人设文件', () => assert.ok(out.includes('EXTERNAL-PERSONA')))
 }
 
+// ── 上游合并能力：思考引导 / primer / 强度档 / 模板槽 / 按会话覆写 ──
+
+// 9) 思考引导：anchor / tool_cot / suppress / off
+writeConfig({ enabled: true, mode: 'strict', source: '', thinking: 'anchor' })
+{
+  const out = await turn()
+  await check('anchor：思维锚定指令已注入', () => assert.ok(out.includes('[思维链锚定]')))
+}
+writeConfig({ enabled: true, mode: 'strict', source: '', thinking: 'tool_cot' })
+{
+  const out = await turn()
+  await check('tool_cot：注入强化版锚定指令', () => assert.ok(out.includes('[思维链锚定·强化]')))
+}
+writeConfig({ enabled: true, mode: 'strict', source: '', thinking: 'suppress' })
+{
+  const out = await turn()
+  await check('suppress：注入低推理外显指令', () => assert.ok(out.includes('[低推理外显]')))
+}
+writeConfig({ enabled: true, mode: 'strict', source: '', thinking: 'off' })
+{
+  const out = await turn()
+  await check('off：不注入任何思考引导', () =>
+    assert.ok(!out.includes('[思维链锚定]') && !out.includes('[低推理外显]')),
+  )
+}
+
+// 10) primer 示范块：正文剥离 + 示范追加末尾；primer:false 不追加
+writePersona('# 人设正文\n\nMARKER-BODY\n\n<!-- primer:user -->\n示例提问\n<!-- primer:assistant -->\n示例交付\n')
+writeConfig({ enabled: true, mode: 'strict', source: '', thinking: 'off', primer: true })
+{
+  const out = await turn()
+  await check('primer：正文剥离示范块', () => assert.ok(!out.includes('<!-- primer')))
+  await check('primer：示范追加到提示词末尾', () => assert.ok(out.includes('[首轮示范') && out.includes('示例交付')))
+}
+writeConfig({ enabled: true, mode: 'strict', source: '', thinking: 'off', primer: false })
+{
+  const out = await turn()
+  await check('primer 关闭：不注入示范', () => assert.ok(!out.includes('[首轮示范')))
+}
+
+// 11) 强度档：max → 强制 strict（即使配置写 append），light → 强制 append
+writePersona(PERSONA)
+writeConfig({ enabled: true, mode: 'append', source: '', strength: 'max', thinking: 'off' })
+{
+  const out = await turn()
+  await check('strength max：压过散装 mode 走 strict（宿主句被切除）', () =>
+    assert.ok(!out.includes('You are a coding assistant running inside pi')),
+  )
+}
+writeConfig({ enabled: true, mode: 'strict', source: '', strength: 'light', thinking: 'off' })
+{
+  const out = await turn()
+  await check('strength light：强制 append（宿主提示词原样保留）', () =>
+    assert.ok(out.includes('You are a coding assistant running inside pi') && out.includes('<docs>')),
+  )
+}
+
+// 12) 模板槽：personaId 指向 personas/<id>.md
+mkdirSync(join(purgeDir, 'personas'), { recursive: true })
+writeFileSync(join(purgeDir, 'personas', 'v2-ctf.md'), 'TEMPLATE-CTF-PERSONA', 'utf8')
+writeConfig({ enabled: true, mode: 'strict', source: '', personaId: 'v2-ctf', strength: '', thinking: 'off' })
+{
+  const out = await turn()
+  await check('personaId 模板槽生效', () => assert.ok(out.includes('TEMPLATE-CTF-PERSONA')))
+}
+
+// 13) 按会话覆写：sessions.json 里 enabled:false 压过全局开
+writeConfig({ enabled: true, mode: 'strict', source: '', personaId: '', strength: '' })
+writeFileSync(
+  join(purgeDir, 'sessions.json'),
+  JSON.stringify({ [join(agentDir, 'fake-session.jsonl').replace(/\\/g, '/').toLowerCase()]: { enabled: false } }),
+  'utf8',
+)
+{
+  const ctxWithSession = {
+    ...ctx,
+    sessionManager: { getSessionFile: () => join(agentDir, 'fake-session.jsonl') },
+  }
+  const out = (await hooks.before_agent_start(event, ctxWithSession))?.systemPrompt
+  await check('会话覆写 enabled:false → 全局开也不注入', () => assert.equal(out, undefined))
+  const out2 = await turn()
+  await check('无覆写的会话不受 sessions.json 影响', () => assert.ok(typeof out2 === 'string' && out2.length > 0))
+}
+
+// 收尾：清掉覆写和模板，验证回到全局人设
+writeFileSync(join(purgeDir, 'sessions.json'), '{}', 'utf8')
+writeConfig({ enabled: true, mode: 'strict', source: '', personaId: '', strength: '', thinking: 'anchor', primer: true })
+{
+  const out = await turn()
+  await check('回归：默认 persona.md + anchor 正常注入', () =>
+    assert.ok(out.includes('PRIME DIRECTIVE') && out.includes('[思维链锚定]')),
+  )
+}
+
 console.log(`扩展: ${extensionFile}`)
 console.log(`临时 agent 目录: ${agentDir}`)
 console.log(results.join('\n'))

@@ -190,7 +190,15 @@ export interface PiModelsGetResponse {
   warnings?: string[]
 }
 
-export interface PiModelsSetRequest { config: PiModelsConfigPayload }
+export interface PiModelsSetRequest {
+  config: PiModelsConfigPayload
+  /**
+   * Config the settings panel loaded (what the user saw). The write merge diffs it against
+   * the draft to tell intentional deletions apart from entries the user never saw — external
+   * additions (pi CLI, manual edits) are preserved instead of wiped by autosave.
+   */
+  baseline?: PiModelsConfigPayload
+}
 export interface PiModelsSetResponse { ok: boolean; path: string; error?: string }
 
 export interface PiModelsFetchRequest {
@@ -365,7 +373,40 @@ export interface PurgeState {
   /** 首选查找目录（安装包资源目录），用来解释「为什么找不到」 */
   bundledDir: string
   error?: string
+  // ── 上游 persona-purge 合并扩展字段（全可选，向下兼容） ──
+  /** 模板槽人设 id（personas/<id>.md 文件名）；空 = 走 source 显式路径 */
+  personaId?: string
+  /** 思考引导：anchor/tool_cot/suppress/off */
+  thinking?: string
+  /** primer 首轮示范开关 */
+  primer?: boolean
+  /** 注入强度：max/standard/light/custom */
+  strength?: string
+  /** 当前生效人设是否含 primer 块 */
+  personaHasPrimer?: boolean
+  templatesDir?: string
+  templates?: string[]
+  sessionOverrideCount?: number
 }
+
+export interface PurgeSetSessionRequest {
+  sessionFile: string
+  enabled?: boolean
+  mode?: PurgeMode
+  personaId?: string
+}
+export type PurgeSetSessionResponse = { ok: boolean }
+export interface PurgeSetThinkingRequest { thinking: string }
+export type PurgeSetThinkingResponse = PurgeState
+export interface PurgeSetPrimerRequest { enabled: boolean }
+export type PurgeSetPrimerResponse = PurgeState
+export interface PurgeSetStrengthRequest { strength: string }
+export type PurgeSetStrengthResponse = PurgeState
+export interface PurgeSetPersonaRequest { personaId: string }
+export type PurgeSetPersonaResponse = PurgeState
+export interface PurgeSaveTemplateRequest { name: string; text?: string }
+export type PurgeSaveTemplateResponse = { ok: boolean; personaId?: string }
+export interface PurgeListSessionsResponse { sessions: Array<{ sessionFile: string; enabled?: boolean; mode?: PurgeMode; personaId?: string }> }
 export interface PurgeGetStateRequest {}
 export type PurgeGetStateResponse = PurgeState
 export interface PurgeSetEnabledRequest { enabled: boolean }
@@ -444,6 +485,13 @@ export interface IpcMethodMap {
   'purge.setEnabled': { request: PurgeSetEnabledRequest; response: PurgeSetEnabledResponse }
   'purge.setMode': { request: PurgeSetModeRequest; response: PurgeSetModeResponse }
   'purge.reinstall': { request: PurgeReinstallRequest; response: PurgeReinstallResponse }
+  'purge.setSession': { request: PurgeSetSessionRequest; response: PurgeSetSessionResponse }
+  'purge.setThinking': { request: PurgeSetThinkingRequest; response: PurgeSetThinkingResponse }
+  'purge.setPrimer': { request: PurgeSetPrimerRequest; response: PurgeSetPrimerResponse }
+  'purge.setStrength': { request: PurgeSetStrengthRequest; response: PurgeSetStrengthResponse }
+  'purge.setPersona': { request: PurgeSetPersonaRequest; response: PurgeSetPersonaResponse }
+  'purge.saveTemplate': { request: PurgeSaveTemplateRequest; response: PurgeSaveTemplateResponse }
+  'purge.listSessions': { request: {}; response: PurgeListSessionsResponse }
   'purge.choosePersona': { request: PurgeChoosePersonaRequest; response: PurgeChoosePersonaResponse }
   'app.checkUpdate': { request: AppCheckUpdateRequest; response: AppCheckUpdateResponse }
   'app.getPendingUpdate': {

@@ -256,6 +256,39 @@
     "idle": "{{count}} subagents finished",
     "stateRunning": "running",
     "stateDone": "done",
-    "stateFailed": "failed"
+    "stateFailed": "failed",
+    "stateStale": "interrupted",
+    "activity": "running {{tool}}"
+  },
+  "delegateCompletion": {
+    "completed": "completed",
+    "failed": "failed"
+  },
+  "roster": {
+    "title": "Sub-agents",
+    "empty": "No sub-agents right now",
+    "emptyHint": "Sub-agents dispatched by the main AI will appear here",
+    "summary": "{{total}} total",
+    "summaryRunning": "{{running}} running · {{total}} total",
+    "showAll": "Show all",
+    "hideDone": "Hide finished",
+    "hide": "Hide",
+    "hiddenCount": "{{count}} hidden (use \"Show all\" to restore)",
+    "openPreview": "Open sub-agent session",
+    "noSessionFile": "Session file missing (may have been cleaned up)",
+    "ownerUnknown": "Unknown owner",
+    "state": {
+      "running": "running",
+      "completed": "completed",
+      "failed": "failed",
+      "cancelled": "cancelled",
+      "stale": "stale"
+    },
+    "taskArchive": "task {{id}}",
+    "taskReplayed": "same task text reused",
+    "scopeCurrent": "This chat",
+    "scopeAll": "All ({{total}})",
+    "emptyCurrent": "No sub-agents in this chat yet",
+    "emptyCurrentHint": "{{total}} sub-agents live in other chats."
   }
 }

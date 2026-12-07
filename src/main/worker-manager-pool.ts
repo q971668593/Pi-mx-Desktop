@@ -80,6 +80,7 @@ function createSlot(
     initPromise: null,
     agentTurnActive: false,
     lastIdleAt: now,
+    lastWorkerEventAt: now,
     lastForegroundAt: now,
     sdkFallback: false,
     autoRestartEnabled: true,
@@ -152,7 +153,12 @@ export function attachWorkerHandlers(
 ): void {
   const onStderrChunk = (chunk: string): void => {
     for (const line of chunk.split('\n')) {
-      if (line.trim()) safeWrite(`[Worker:stderr] ${line}`)
+      if (!line.trim()) continue
+      safeWrite(`[Worker:stderr] ${line}`)
+      // 崩溃取证：留最近 40 行 stderr 给恢复决策做错误分类（OOM/401/模型缺失都在 stderr 里）
+      if (!slot.stderrTail) slot.stderrTail = []
+      slot.stderrTail.push(line.slice(0, 500))
+      if (slot.stderrTail.length > 40) slot.stderrTail.splice(0, slot.stderrTail.length - 40)
     }
   }
   const onStdoutChunk = (chunk: string): void => {
@@ -166,6 +172,7 @@ export function attachWorkerHandlers(
   transport.onMessage((data) => {
     if (slot.worker !== transport) return
     if (!data || typeof data !== 'object') return
+    slot.lastWorkerEventAt = Date.now()
 
     if (data.type === 'turn-file-snapshot') {
       if (slot.sessionFile) recordTurnFileSnapshot(slot.sessionFile, data.runId, data.snapshot)
@@ -291,6 +298,17 @@ export function attachWorkerHandlers(
         })
     }
 
+    if (data.type === 'canvas-tool-request') {
+      // AI 画布主机工具（上游移植）：worker 侧 canvas_* 调用经此转发到渲染进程执行。
+      void import('./canvas/canvas-tool-bridge')
+        .then(({ handleCanvasToolRequest }) =>
+          handleCanvasToolRequest(data, slot, (message) => {
+            if (slot.worker === transport) transport.postMessage(message)
+          }),
+        )
+        .catch((error) => safeWrite(`[WorkerManager] canvas tool failed: ${String(error)}`))
+    }
+
     if (data.type === 'terminal-tool-request') {
       void import('./terminal/terminal-tool-bridge')
         .then(({ handleTerminalToolRequest }) => handleTerminalToolRequest(data, slot, (message) => {
@@ -299,10 +317,34 @@ export function attachWorkerHandlers(
         .catch((error) => safeWrite(`[WorkerManager] terminal tool failed: ${String(error)}`))
     }
 
+    if (data.type === 'canvas-tool-cancel') {
+      void import('./canvas/canvas-tool-bridge')
+        .then(({ cancelCanvasToolRequest }) => cancelCanvasToolRequest(String(data.callId ?? '')))
+        .catch(() => undefined)
+    }
+
     if (data.type === 'browser-tool-cancel') {
       void import('./browser/browser-tool-bridge')
         .then(({ cancelBrowserToolRequest }) => cancelBrowserToolRequest(String(data.callId ?? '')))
         .catch(() => undefined)
+    }
+
+    if (data.type === 'prompt-polish-stream') {
+      void import('./prompt-polish-bus')
+        .then(({ dispatchPromptPolishChunk }) =>
+          dispatchPromptPolishChunk({
+            polishId: String(data.polishId ?? ''),
+            runner: 'worker',
+            phase: data.phase as 'start' | 'delta' | 'done' | 'error' | 'cancelled',
+            delta: typeof data.delta === 'string' ? data.delta : undefined,
+            text: typeof data.text === 'string' ? data.text : undefined,
+            resolvedModel: typeof data.resolvedModel === 'string' ? data.resolvedModel : undefined,
+            code: typeof data.code === 'string' ? data.code : undefined,
+            message: typeof data.message === 'string' ? data.message : undefined,
+          }),
+        )
+        .catch(() => undefined)
+      return
     }
 
     if (data.type === 'init-done' && slot.initResolver) {
@@ -516,6 +558,33 @@ export async function evictIdleWorkers(
     pool.delete(victimKey)
     await disposeWorkerSlot(s, opts.mainWindow)
   }
+}
+
+/**
+ * A slot stuck claiming `agentTurnActive` while no message has arrived for
+ * `stuckMs` is almost certainly wedged — the SDK's idle event never arrived
+ * (missed event, swallowed abort, hijacked stdout). Keeping the flag forever
+ * means the worker is never evicted by TTL or capacity and blocks newcomers.
+ * The watchdog strips the flag instead of killing the process: if the turn is
+ * genuinely still running, the worker stays alive but loses its immunity.
+ */
+export const STUCK_AGENT_TURN_MS = 30 * 60_000
+
+export function resetStuckAgentTurns(
+  pool: Map<string, WorkerSlot>,
+  nowMs = Date.now(),
+  stuckMs = STUCK_AGENT_TURN_MS,
+): number {
+  let reset = 0
+  for (const slot of pool.values()) {
+    if (!slot.agentTurnActive) continue
+    if (nowMs - slot.lastWorkerEventAt < stuckMs) continue
+    slot.agentTurnActive = false
+    slot.lastIdleAt = nowMs
+    reset++
+    safeWrite(`[WorkerManager] watchdog reset stuck slot ${slot.poolKey} (silent for ${Math.round((nowMs - slot.lastWorkerEventAt) / 60_000)}min)`)
+  }
+  return reset
 }
 
 /** Dispose idle slots past TTL. Returns number of slots disposed. */

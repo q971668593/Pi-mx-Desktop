@@ -7,8 +7,10 @@ import { AppUpdateDialog } from '@renderer/features/shell/app-update-dialog'
 type AppUpdateStoreState = {
   availableUpdate: AppUpdateAvailableInfo | null
   dialogOpen: boolean
+  /** Settings manual check: start the download the moment the dialog opens. */
+  dialogAutoStart: boolean
   setAvailableUpdate: (info: AppUpdateAvailableInfo | null) => void
-  openDialog: (info?: AppUpdateAvailableInfo) => void
+  openDialog: (info?: AppUpdateAvailableInfo, options?: { autoStart?: boolean }) => void
   closeDialog: () => void
   clearAvailableUpdate: () => void
 }
@@ -16,14 +18,16 @@ type AppUpdateStoreState = {
 export const useAppUpdateStore = create<AppUpdateStoreState>((set) => ({
   availableUpdate: null,
   dialogOpen: false,
+  dialogAutoStart: false,
   setAvailableUpdate: (info) => set({ availableUpdate: info }),
-  openDialog: (info) =>
+  openDialog: (info, options) =>
     set((state) => ({
       availableUpdate: info ?? state.availableUpdate,
       dialogOpen: !!(info ?? state.availableUpdate),
+      dialogAutoStart: options?.autoStart === true,
     })),
-  closeDialog: () => set({ dialogOpen: false }),
-  clearAvailableUpdate: () => set({ availableUpdate: null, dialogOpen: false }),
+  closeDialog: () => set({ dialogOpen: false, dialogAutoStart: false }),
+  clearAvailableUpdate: () => set({ availableUpdate: null, dialogOpen: false, dialogAutoStart: false }),
 }))
 
 /** Boot hook (main.tsx): keeps legacy import; real UI is AppUpdateHost. */
@@ -32,8 +36,8 @@ export function ensureAppUpdateNotify(): void {
 }
 
 /** Imperative open for Settings "Check for updates" and top-right update badge. */
-export function showAppUpdateDialog(info?: AppUpdateAvailableInfo): void {
-  useAppUpdateStore.getState().openDialog(info)
+export function showAppUpdateDialog(info?: AppUpdateAvailableInfo, options?: { autoStart?: boolean }): void {
+  useAppUpdateStore.getState().openDialog(info, options)
 }
 
 export function AppUpdateHost(): ReactElement | null {
@@ -42,6 +46,7 @@ export function AppUpdateHost(): ReactElement | null {
   const setAvailableUpdate = useAppUpdateStore((s) => s.setAvailableUpdate)
   const closeDialog = useAppUpdateStore((s) => s.closeDialog)
   const clearAvailableUpdate = useAppUpdateStore((s) => s.clearAvailableUpdate)
+  const dialogAutoStart = useAppUpdateStore((s) => s.dialogAutoStart)
 
   useEffect(() => {
     const unsubscribe = onAppUpdateAvailable((payload) => {
@@ -71,6 +76,7 @@ export function AppUpdateHost(): ReactElement | null {
       info={availableUpdate}
       onDismiss={closeDialog}
       onIgnore={clearAvailableUpdate}
+      autoStart={dialogAutoStart}
     />
   )
 }

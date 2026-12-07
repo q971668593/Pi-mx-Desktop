@@ -4,6 +4,9 @@ import * as Turn from './handlers/worker-handlers-turn.js'
 import * as Session from './handlers/worker-handlers-session.js'
 import * as Catalog from './handlers/worker-handlers-catalog.js'
 import * as PiSettings from './handlers/worker-handlers-pi-settings.js'
+import * as Cli from './handlers/worker-handlers-cli.js'
+import * as Polish from './handlers/worker-handlers-polish.js'
+import * as Recovery from './handlers/worker-handlers-recovery.js'
 import { handleSetCapabilities } from './worker-capabilities.js'
 import { handleSetGoal } from './worker-goal.js'
 import { handleSetLessonRules } from './worker-lessons.js'
@@ -12,10 +15,13 @@ import { handleBrowserToolResponse } from './worker-browser-tools.js'
 import { handleTerminalToolResponse } from './worker-terminal-tools.js'
 import { handleTeamToolResponse } from './worker-team-tools.js'
 import { handleImageToolResponse } from './worker-image-tools.js'
+// canvas 主机工具响应（上游移植）
+import { handleCanvasToolResponse } from './worker-canvas-tools.js'
 
 const dispatch: Record<string, (msg: WorkerIncomingMessage, reply: WorkerReply) => Promise<void>> = {
   'init': Turn.handleInit,
   'prompt': Turn.handlePrompt,
+  'recoverTurn': Recovery.handleRecoverturn,
   'abort': Turn.handleAbort,
   'steer': Turn.handleSteer,
   'followUp': Turn.handleFollowup,
@@ -35,6 +41,7 @@ const dispatch: Record<string, (msg: WorkerIncomingMessage, reply: WorkerReply) 
   'terminal-tool-response': handleTerminalToolResponse,
   'team-tool-response': handleTeamToolResponse,
   'image-tool-response': handleImageToolResponse,
+  'canvas-tool-response': handleCanvasToolResponse,
   'newSession': Session.handleNewsession,
   'listSessions': Session.handleListsessions,
   'loadSession': Session.handleLoadsession,
@@ -68,6 +75,15 @@ const dispatch: Record<string, (msg: WorkerIncomingMessage, reply: WorkerReply) 
   'getPiSettings': PiSettings.handleGetpisettings,
   'setPiSettings': PiSettings.handleSetpisettings,
   'applyHttpConnectTimeout': PiSettings.handleApplyhttpconnecttimeout,
+  // 终端 CLI 对等命令（第一期）：`!` shell、/export、/session、/copy、/import
+  'runBash': Cli.handleRunBash,
+  'abortBash': Cli.handleAbortBash,
+  'exportSession': Cli.handleExportSession,
+  'sessionInfo': Cli.handleSessionInfo,
+  'lastAssistantText': Cli.handleLastAssistantText,
+  'importSession': Cli.handleImportSession,
+  'promptPolishStart': Polish.handlePromptPolishStart,
+  'promptPolishCancel': Polish.handlePromptPolishCancel,
 }
 
 export async function handleWorkerPortMessage(

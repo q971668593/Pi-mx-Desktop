@@ -6,6 +6,7 @@ import { workerManager } from '../../worker-manager'
 import { configStore } from '../../config-store'
 import { readPiInfo, readResourceList } from '../../pi-info'
 import { readModelsConfig, writeModelsConfig, fetchRemoteModelIds } from '../../pi-models-json'
+import { getUpstreamModelCatalog } from '../../models-dev-catalog'
 import { remoteTap } from '../../remote/tap'
 import { clearGlobalSdkPathCache, readSdkSelection, readBuiltinSdkVersion } from '../../sdk-loader'
 import {
@@ -106,7 +107,11 @@ export function registerPiSdkHandlers(): void {
     if (!config?.providers || typeof config.providers !== 'object') {
       return { ok: false, path: '', error: '无效 config' }
     }
-    const r = await writeModelsConfig(config)
+    const baseline =
+      req?.baseline && typeof req.baseline === 'object' && req.baseline.providers && typeof req.baseline.providers === 'object'
+        ? (req.baseline as typeof config)
+        : null
+    const r = await writeModelsConfig(config, baseline)
     if (!r.ok || !workerManager.isRunning) return r
     try {
       await workerManager.reloadModels()
@@ -122,6 +127,11 @@ export function registerPiSdkHandlers(): void {
       apiKey: req?.apiKey,
       authHeader: req?.authHeader,
     }),
+  )
+
+  // models.dev 上游模型目录：主进程缓存（24h 内存+磁盘 + etag 304），渲染层只调本通道
+  registerHandler('ipc:pi.models.catalog', async (req) =>
+    getUpstreamModelCatalog({ force: req?.force === true }),
   )
 
   registerHandler('ipc:sdk.status', async (req) => {

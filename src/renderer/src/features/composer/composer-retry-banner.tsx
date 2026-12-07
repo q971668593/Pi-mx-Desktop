@@ -18,6 +18,7 @@ export function useViewRetryInfo(): SessionRetryInfo | null {
 /** Short, readable reason for the common transport failures; anything else is shown trimmed. */
 export function retryReasonLabel(errorMessage: string, t: ReturnType<typeof useTranslation>['t']): string {
   const message = errorMessage.trim()
+  if (/^429\b|rate[ _-]?limit(?:ed|ing)?|too many requests/i.test(message)) return t('composer:retry.reasonRateLimit')
   if (/timed? ?out/i.test(message)) return t('composer:retry.reasonTimeout')
   if (/connection error|ECONNRESET|socket hang up/i.test(message)) return t('composer:retry.reasonConnection')
   const status = /^(\d{3})\b/.exec(message)?.[1]

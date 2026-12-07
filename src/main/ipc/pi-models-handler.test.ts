@@ -144,7 +144,7 @@ describe('pi.models IPC handlers', () => {
 
     const response = await mocks.handlers.get('ipc:pi.models.set')!({ config })
 
-    expect(mocks.writeModelsConfig).toHaveBeenCalledWith(config)
+    expect(mocks.writeModelsConfig).toHaveBeenCalledWith(config, null)
     expect(mocks.reloadModels).toHaveBeenCalledOnce()
     expect(response).toEqual({ ok: true, path: 'active-agent/models.json' })
   })

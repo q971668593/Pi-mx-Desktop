@@ -44,4 +44,20 @@ describe('chat image paths', () => {
     const refs = findChatImageRefs('![三张排版图](generated-images/route-plan-a.png)')
     expect(refs).toEqual([{ path: 'generated-images/route-plan-a.png', name: '三张排版图' }])
   })
+
+  it('extracts paths with CJK segments whole, including the leading dot-dir', () => {
+    // 现场：`.文档/AI产物/数据/承诺书盖章图/承诺书盖章_p1.jpg` 只被截出 `/AI产物/…`，
+    // POSIX 绝对分支再把它错认成盘根路径，预览永远不可用。
+    const text = '转好了：\n\n.文档/AI产物/数据/承诺书盖章图/承诺书盖章_p1.jpg\n\n2.7兆，直接传就行。'
+    expect(findChatImagePaths(text)).toEqual(['.文档/AI产物/数据/承诺书盖章图/承诺书盖章_p1.jpg'])
+    expect(findChatImagePaths('压好了：\n.文档/AI产物/_临时/说明函_p1.png\n传这个。')).toEqual(['.文档/AI产物/_临时/说明函_p1.png'])
+  })
+
+  it('does not swallow CJK prose before the path or trailing punctuation after it', () => {
+    expect(findChatImagePaths('三张示意草图好了：generated-images/route-plan-a.png')).toEqual([
+      'generated-images/route-plan-a.png',
+    ])
+    expect(findChatImagePaths('看图 .文档/产物/a.png，还有这张')).toEqual(['.文档/产物/a.png'])
+    expect(findChatImagePaths('输出: docs/说明书_v2/page1.jpg 完成')).toEqual(['docs/说明书_v2/page1.jpg'])
+  })
 })

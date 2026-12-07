@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SessionManager } from '@earendil-works/pi-coding-agent'
 import {
   defaultSessionDirFor,
+  delegateOwnersForRunIds,
+  indexedDelegateLanesForFile,
   listSessionsIncremental,
   resetIncrementalSessionListForTests,
 } from './session-list-incremental'
@@ -35,6 +37,22 @@ const comparable = (rows: Array<Record<string, unknown>>) =>
     created: +(r.created as Date),
     modified: +(r.modified as Date),
   }))
+
+
+const delegateRow = (runId: string, status: string, ts: number, extra: Record<string, unknown> = {}) =>
+  line({
+    type: 'message',
+    id: `d${ts}`,
+    parentId: null,
+    timestamp: new Date(ts).toISOString(),
+    message: {
+      role: 'toolResult',
+      toolName: 'acp_delegate',
+      content: [],
+      timestamp: ts,
+      details: { kind: 'delegate', agent: 'researcher', runId, task: `task-${runId}`, status, ...extra },
+    },
+  })
 
 beforeEach(() => {
   resetIncrementalSessionListForTests()
@@ -127,5 +145,69 @@ describe('listSessionsIncremental', () => {
     expect(byId.fork).toMatchObject({ parentSessionPath: parent, forked: true })
     expect(byId.child).toMatchObject({ parentSessionPath: parent, forked: false })
     expect(byId.parent.forked).toBe(false)
+  })
+})
+
+describe('delegate lane indexing', () => {
+  it('merges dispatch and completion rows per runId', async () => {
+    const dir = sessionDir()
+    const file = join(dir, 's.jsonl')
+    writeFileSync(
+      file,
+      header('s', '2026-01-01T00:00:00Z') +
+        message('user', 'hi', 1000) +
+        delegateRow('del_a', 'running', 2000) +
+        delegateRow('del_b', 'running', 2100) +
+        delegateRow('del_a', 'completed', 3000, { durationMs: 59000, file: '/tmp/del_a.out', preview: 'done' }),
+    )
+    await listSessionsIncremental(cwd, { userDataDir, agentDir })
+    const lanes = await indexedDelegateLanesForFile(file, { userDataDir, refresh: false })
+    expect(lanes).toHaveLength(2)
+    const a = lanes.find((l) => l.runId === 'del_a')!
+    expect(a.status).toBe('completed')
+    expect(a.durationMs).toBe(59000)
+    expect(a.file).toBe('/tmp/del_a.out')
+    expect(a.startedAt).toBe(2000)
+    expect(a.agent).toBe('researcher')
+    const b = lanes.find((l) => l.runId === 'del_b')!
+    expect(b.status).toBe('running')
+    expect(b.durationMs).toBeUndefined()
+  })
+
+  it('picks up a dispatch written after the first index pass', async () => {
+    const dir = sessionDir()
+    const file = join(dir, 's.jsonl')
+    writeFileSync(file, header('s', '2026-01-01T00:00:00Z') + message('user', 'hi', 1000))
+    await listSessionsIncremental(cwd, { userDataDir, agentDir })
+    expect(await indexedDelegateLanesForFile(file, { userDataDir, refresh: false })).toEqual([])
+    // 父会话继续写：派出一个子代理。refresh 只读追加字节。
+    appendFileSync(file, delegateRow('del_late', 'running', 5000))
+    const lanes = await indexedDelegateLanesForFile(file, { userDataDir })
+    expect(lanes.map((l) => l.runId)).toEqual(['del_late'])
+  })
+
+  it('reverse lookup maps runIds to their owning transcript', async () => {
+    const dir = sessionDir()
+    const fileA = join(dir, 'a.jsonl')
+    const fileB = join(dir, 'b.jsonl')
+    writeFileSync(fileA, header('a', '2026-01-01T00:00:00Z') + delegateRow('del_1', 'running', 1000))
+    writeFileSync(fileB, header('b', '2026-01-01T00:00:01Z') + delegateRow('del_2', 'running', 1000))
+    await listSessionsIncremental(cwd, { userDataDir, agentDir })
+    const owners = delegateOwnersForRunIds(['del_1', 'del_2', 'del_unknown'], { userDataDir })
+    expect(owners.del_1).toBe(fileA)
+    expect(owners.del_2).toBe(fileB)
+    expect(owners.del_unknown).toBeUndefined()
+  })
+
+  it('non-delegate tool results are ignored', async () => {
+    const dir = sessionDir()
+    const file = join(dir, 's.jsonl')
+    writeFileSync(
+      file,
+      header('s', '2026-01-01T00:00:00Z') +
+        line({ type: 'message', id: 'x', parentId: null, timestamp: '2026-01-01T00:00:01Z', message: { role: 'toolResult', toolName: 'bash', content: [], timestamp: 1000 } }),
+    )
+    await listSessionsIncremental(cwd, { userDataDir, agentDir })
+    expect(await indexedDelegateLanesForFile(file, { userDataDir, refresh: false })).toEqual([])
   })
 })

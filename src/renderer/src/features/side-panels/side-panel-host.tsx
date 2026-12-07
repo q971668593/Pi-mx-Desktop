@@ -16,6 +16,10 @@ const BrowserPanel = lazy(() => import('@renderer/features/browser/browser-panel
 const TerminalPanel = lazy(() => import('@renderer/features/terminal/terminal-panel').then((m) => ({ default: m.TerminalPanel })))
 const GitBoardPanel = lazy(() => import('@renderer/features/git-board/git-board-panel').then((m) => ({ default: m.GitBoardPanel })))
 const TeamBoardPanel = lazy(() => import('@renderer/features/team-board/team-board-panel').then((m) => ({ default: m.TeamBoardPanel })))
+// canvas：AI 画布（上游移植），懒加载避免未启用画布的用户付出 ~8900 行的解析成本
+const CanvasPanel = lazy(() => import('@renderer/features/canvas/canvas-panel').then((m) => ({ default: m.CanvasPanel })))
+const WorktreesPanel = lazy(() => import('@renderer/features/worktrees/worktrees-panel').then((m) => ({ default: m.WorktreesPanel })))
+const GitHubPanel = lazy(() => import('@renderer/features/github/github-panel').then((m) => ({ default: m.GitHubPanel })))
 
 const ADAPTER_PANEL_COMPONENTS: Record<string, React.ComponentType<import('./side-panel-registry').SidePanelComponentProps>> = {
   'workspace-tasks': WorkspaceTasksSidePanel,
@@ -50,6 +54,9 @@ export function SidePanelHost({ item }: { item: RightPanelCatalogItem | undefine
   if (item.id === 'git') return wrap(<GitBoardPanel />)
   if (item.id === 'team') return wrap(<TeamBoardPanel />)
   if (item.id === 'browser') return wrap(<BrowserPanel />)
+  if (item.id === 'canvas') return wrap(<CanvasPanel />)
+  if (item.id === 'worktrees') return wrap(<WorktreesPanel />)
+  if (item.id === 'github') return wrap(<GitHubPanel />)
 
   return <div className="p-4 text-[12px] text-muted-foreground">{t('common:panel.unregistered', { id: item.id })}</div>
 }

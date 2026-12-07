@@ -41,6 +41,7 @@ function slot(poolKey: string, worker: WorkerTransport = makeTransport()): Worke
     initPromise: null,
     agentTurnActive: true,
     lastIdleAt: Date.now(),
+    lastWorkerEventAt: Date.now(),
     lastForegroundAt: Date.now(),
     sdkFallback: false,
     autoRestartEnabled: true,

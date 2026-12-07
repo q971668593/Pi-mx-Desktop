@@ -54,6 +54,19 @@ async function listModelsOffThread(scope: 'available' | 'catalog'): Promise<read
   return scope === 'available' ? listAvailableModelsWithSdk(sdk) : listCatalogModelsWithSdk(sdk)
 }
 
+/**
+ * 下线的 SDK 订阅模型：`openai` 由 SDK 托管且非 API Key 的条目一律过滤
+ *（自定义 models.json 里同名 provider 不受影响，那些没有 managedBy 标记）。
+ * API Key 配好的 SDK openai 保留，避免误伤已存的 Key 用法。
+ */
+function withoutRetiredSdkModels<T extends { provider?: string; managedBy?: unknown; auth?: { type?: string } }>(
+  models: readonly T[],
+): T[] {
+  return models.filter(
+    (m) => !(m.provider === 'openai' && m.managedBy === 'active-sdk' && m.auth?.type !== 'api_key'),
+  )
+}
+
 export function registerModelRuntimeHandlers(): void {
   registerHandlerWithSchema('ipc:model.list', modelListSchema, async (req) => {
     const scope = req?.scope === 'available' ? 'available' : req?.scope === 'settings' ? 'settings' : 'catalog'
@@ -76,12 +89,16 @@ export function registerModelRuntimeHandlers(): void {
       return { models: modelsCatalogFromConfig(config) }
     }
 
+
+
     if (scope === 'settings' && workerManager.isRunning) {
       try {
         return {
-          models: mapRegistry(
-            (await workerManager.getModelSettingsSnapshot()).filter(
-              (model): model is typeof model & { id: string } => typeof model.id === 'string',
+          models: withoutRetiredSdkModels(
+            mapRegistry(
+              (await workerManager.getModelSettingsSnapshot()).filter(
+                (model): model is typeof model & { id: string } => typeof model.id === 'string',
+              ),
             ),
           ),
         }
@@ -94,16 +111,18 @@ export function registerModelRuntimeHandlers(): void {
       const models = await resolveCatalogModels({
         sdk: async () => {
           const catalog = await listModelsOffThread('catalog')
-          return scope === 'settings'
-            ? mapRegistry(catalog)
-            : catalog.map((model) => ({
-                id: model.id,
-                name: model.name || model.id,
-                provider: model.provider || '',
-                contextWindow: model.contextWindow || 0,
-                maxOutput: model.maxOutput || model.maxTokens || 0,
-                available: true,
-              }))
+          const mapped =
+            scope === 'settings'
+              ? mapRegistry(catalog)
+              : catalog.map((model) => ({
+                  id: model.id,
+                  name: model.name || model.id,
+                  provider: model.provider || '',
+                  contextWindow: model.contextWindow || 0,
+                  maxOutput: model.maxOutput || model.maxTokens || 0,
+                  available: true,
+                }))
+          return withoutRetiredSdkModels(mapped)
         },
         catalog: () => catalogFromDisk().models,
         onSdkError: (error) => console.error('[IPC] model.list catalog failed:', error),
@@ -126,13 +145,15 @@ export function registerModelRuntimeHandlers(): void {
       worker:
         workerManager.isRunning && !workerStale
           ? async () =>
-              mapRegistry(
-                (await workerManager.getModels()).filter(
-                  (model): model is typeof model & { id: string } => typeof model.id === 'string',
+              withoutRetiredSdkModels(
+                mapRegistry(
+                  (await workerManager.getModels()).filter(
+                    (model): model is typeof model & { id: string } => typeof model.id === 'string',
+                  ),
                 ),
               )
           : undefined,
-      sdk: async () => mapRegistry(await listModelsOffThread('available')),
+      sdk: async () => withoutRetiredSdkModels(mapRegistry(await listModelsOffThread('available'))),
       onWorkerError: (error) => console.error('[IPC] model.list worker failed:', error),
       onSdkError: (error) => console.error('[IPC] model.list failed:', error),
     })
@@ -157,7 +178,7 @@ export function registerModelRuntimeHandlers(): void {
       const models = await listModelsOffThread('available')
       return {
         ok: true,
-        models: models.map((m) => ({
+        models: withoutRetiredSdkModels(models).map((m) => ({ 
           id: m.id,
           name: m.name || m.id,
           provider: m.provider || '',
@@ -255,8 +276,10 @@ export function registerModelRuntimeHandlers(): void {
         const state = await workerManager.getState(sessionFile, stateOpts)
         if (!state?.model) {
           // worker 正忙超时回包缺 model，或冷槽未载入模型：用该会话的待生效覆盖顶上，避免前端清空成“选择模型”。
+          // 但应用失败过的选择不能再顶——失败之后 worker/会话文件里的模型才是真相，
+          // 否则 UI 会在「用户选的」和「实际在用的」之间来回横跳。
           const pending = getSessionModelOverrides().get(normalizeSessionKey(sessionFile))
-          if (pending) {
+          if (pending && !pending.lastApplyFailedAt) {
             return {
               state: {
                 ...state,
@@ -269,7 +292,7 @@ export function registerModelRuntimeHandlers(): void {
         return { state }
       } catch {
         const pending = getSessionModelOverrides().get(normalizeSessionKey(sessionFile))
-        if (pending) {
+        if (pending && !pending.lastApplyFailedAt) {
           return {
             state: {
               bound: false,

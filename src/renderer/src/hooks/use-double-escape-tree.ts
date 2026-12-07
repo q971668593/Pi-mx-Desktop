@@ -38,7 +38,7 @@ export function useDoubleEscapeTree(enabled: boolean) {
       if (e.key !== 'Escape') return
       if (actionRef.current === 'none') return
       const t = e.target as HTMLElement | null
-      if (t?.closest('[role="dialog"], [data-tree-overlay], [data-fork-overlay]')) {
+      if (t?.closest('[role="dialog"], [data-tree-overlay], [data-fork-overlay]') || document.querySelector('[data-polish-overlay]')) {
         lastEscRef.current = 0
         return
       }

@@ -23,7 +23,9 @@ describe('incomplete assistant after force-quit', () => {
 
   it('UI keeps empty incomplete assistants for rewind', () => {
     const text = src('src/renderer/src/features/timeline/timeline.tsx')
-    assert.match(text, /interruptedEmpty/)
+    assert.match(text, /isInterruptedAssistantRow/)
+    assert.match(text, /FailedLine/)
+    // 空的不完整助手行（内容为空 + incomplete）仍以失败行外壳渲染供 rewind 恢复，
     assert.match(text, /isInterruptedAssistantRow/)
     // Only true incomplete leaves show interrupted chrome (not tool-bridge empties)
     assert.match(text, /Only show interrupted chrome for true incomplete/)

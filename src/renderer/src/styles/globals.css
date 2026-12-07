@@ -840,6 +840,14 @@
   .composer-accessory-row:empty {
     display: none;
   }
+  .composer-shell {
+    container: composer / inline-size;
+  }
+  @container composer (max-width: 460px) {
+    .composer-send-action-label {
+      display: none;
+    }
+  }
   /* Tray attached to the composer top: same border, fused with the shell below. */
   .composer-accessory-row:not(:empty) {
     position: relative;

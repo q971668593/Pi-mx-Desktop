@@ -27,6 +27,9 @@ export async function applyPendingSessionModel(
     return true
   } catch (error) {
     console.warn('[WorkerManager] pending session model could not be applied:', error)
+    // The entry stays so a later retry can still apply it, but it is no longer eligible for
+    // optimistic UI fills — from now on the worker/session file is the display truth.
+    overrides.markApplyFailed(sessionFile)
     return false
   }
 }

@@ -20,10 +20,10 @@ import { registerAdapterPanelHandlers } from './ipc/handlers/adapter-panels'
 import { registerSkillsResourceHandlers } from './ipc/handlers/skills-resources'
 import { registerReviewHandlers } from './ipc/handlers/review'
 import { registerCommandsSlashHandlers } from './ipc/handlers/commands-slash'
-import { registerAsrHandlers } from './ipc/handlers/asr'
 import { registerPiSdkHandlers } from './ipc/handlers/pi-sdk'
 import { registerRuntimeOnboardingHandlers } from './ipc/handlers/runtime-onboarding'
 import { registerWslHandlers } from './ipc/handlers/wsl'
+import { registerSshHandlers } from './ipc/handlers/ssh'
 import { registerDesktopChromeHandlers } from './ipc/handlers/desktop-chrome'
 import { registerBrowserHandlers } from './ipc/handlers/browser'
 import { registerMcpHandlers } from './ipc/handlers/mcp'
@@ -37,6 +37,14 @@ import { registerPurgeHandlers } from './ipc/handlers/purge'
 import { registerFeedbackHandlers } from './ipc/handlers/feedback'
 import { registerDelegateHandlers } from './ipc/handlers/delegate'
 import { registerMagpieQuotaHandlers } from './ipc/handlers/magpie-quotas'
+import { registerSessionCliHandlers } from './ipc/handlers/session-cli'
+import { registerDesktopWorktreesHandlers } from './ipc/handlers/desktop-worktrees'
+import { registerGitHubHandlers } from './ipc/handlers/github'
+import { registerGrowHandlers } from './ipc/handlers/grow'
+import { registerGrowPrdProjectHandlers } from './ipc/handlers/grow-prd'
+// AI 画布（上游移植）：14 个 ipc:canvas.* 通道
+import { registerCanvasHandlers } from './ipc/handlers/canvas'
+import { registerPromptPolishHandlers } from './ipc/handlers/prompt-polish'
 
 export { registerHandler, sendEvent } from './ipc/registry'
 
@@ -66,12 +74,12 @@ export function registerAllHandlers(): void {
   registerSkillsResourceHandlers()
   registerReviewHandlers()
   registerCommandsSlashHandlers()
-  registerAsrHandlers()
   registerPiSdkHandlers()
   registerRuntimeOnboardingHandlers()
   registerMcpHandlers()
   registerModelRouterHandlers()
   registerWslHandlers()
+  registerSshHandlers()
   registerDesktopChromeHandlers()
   registerBrowserHandlers()
   registerRemoteHandlers()
@@ -80,4 +88,11 @@ export function registerAllHandlers(): void {
   registerFeedbackHandlers()
   registerDelegateHandlers()
   registerMagpieQuotaHandlers()
+  registerSessionCliHandlers()
+  registerDesktopWorktreesHandlers()
+  registerCanvasHandlers()
+  registerGitHubHandlers()
+  registerGrowHandlers()
+  registerGrowPrdProjectHandlers()
+  registerPromptPolishHandlers()
 }

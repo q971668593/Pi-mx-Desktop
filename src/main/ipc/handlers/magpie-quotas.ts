@@ -5,7 +5,7 @@ import type { MagpieQuotaEntry, MagpieQuotaWindow } from '@shared/ipc-contract'
 import { registerHandler } from '../registry'
 import { resolveActiveAgentDir } from '../../agent-dir'
 import { readModelsConfigRaw } from '../../pi-models-json'
-import { chatGptAccountIdFromAccessToken, isJwtExpired } from '../../codex-transcribe/jwt-account-id'
+import { chatGptAccountIdFromAccessToken, isJwtExpired } from '../../jwt-account-id'
 
 const QUOTA_TTL_MS = 60_000
 const FETCH_TIMEOUT_MS = 15_000
@@ -79,7 +79,7 @@ async function fetchJsonWithHeaders(url: string, headers: Record<string, string>
 
   if (net && typeof net.fetch === 'function') {
     try {
-      const r = await tryOne((u, i) => net.fetch(u, i))
+      const r = await tryOne(((u: string, i?: RequestInit) => net.fetch(u, i as never)) as typeof fetch)
       if (r.json || r.status === 401) return r
     } catch (err) {
       console.warn(`[quota] net.fetch failed for ${url}, falling back to fetch:`, err)
@@ -266,7 +266,7 @@ type OpenCodeWindowRaw = {
 function parseOpenCodeGoUsage(payload: unknown): MagpieQuotaEntry | null {
   if (!payload || typeof payload !== 'object') return null
   const root = payload as { usage?: Record<string, OpenCodeWindowRaw>; rolling?: OpenCodeWindowRaw; weekly?: OpenCodeWindowRaw; monthly?: OpenCodeWindowRaw }
-  const usage = root.usage && typeof root.usage === 'object' ? root.usage : root
+  const usage: Record<string, OpenCodeWindowRaw | undefined> = (root.usage && typeof root.usage === 'object' ? root.usage : root) as Record<string, OpenCodeWindowRaw | undefined>
   const defs: Array<[string, string]> = [
     ['rolling', '5h'],
     ['weekly', '7d'],

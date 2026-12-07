@@ -100,6 +100,8 @@ class KeepAliveService : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         // Android 15 caps dataSync services; give up the background hold gracefully.
+        // 先退前台再停服务：不然系统会以为服务还在前台跑，留下异常状态。
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
         stopSelf()
     }
 

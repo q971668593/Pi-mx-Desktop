@@ -74,7 +74,8 @@ describe('fallbacks', () => {
     const { unmount } = render(<UIBlockRuntime raw={'{"component":"globe","props":{}}'} streaming={false} />)
     expect(screen.getByText('Unknown component')).toBeInTheDocument()
     unmount()
-    render(<UIBlockRuntime raw={'{"component":"chart","props":{"type":"radar","series":[]}}'} streaming={false} />)
+    // radar 已是合法类型（上游 0.8.x 新增），这里改用一个真正不存在的图表类型
+    render(<UIBlockRuntime raw={'{"component":"chart","props":{"type":"spiral","series":[]}}'} streaming={false} />)
     expect(screen.getByText(/type: expected one of/)).toBeInTheDocument()
   })
 })

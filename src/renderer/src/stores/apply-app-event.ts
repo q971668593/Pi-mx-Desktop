@@ -86,5 +86,8 @@ function applySessionEvent(
       applyExtensionWidgetEvent(event)
       api.get().setComposerWidget(getSessionComposerWidget(sessionFile))
       break
+    case 'recovery':
+      // 恢复生命周期事件只走 ipc:session-recovery toast 通知，不进时间线/状态机
+      break
   }
 }

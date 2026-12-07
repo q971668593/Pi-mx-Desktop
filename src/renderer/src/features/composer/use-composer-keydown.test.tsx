@@ -46,6 +46,7 @@ function baseOptions() {
       onComposerBlur: vi.fn(),
       resetNav: vi.fn(),
     },
+    restoreQueue: vi.fn(),
     setContent: vi.fn(),
     clearEditor: vi.fn(),
     refreshCommands: vi.fn(),
@@ -58,6 +59,17 @@ function baseOptions() {
 }
 
 describe('useComposerKeyDown file completion arbitration', () => {
+  it('takes pending messages back through the same action as the composer button', () => {
+    const options = baseOptions()
+    options.fileCompletion.show = false
+    options.showPopover = false
+    const { result } = renderHook(() => useComposerKeyDown(options))
+
+    result.current({ ...keyboardEvent('ArrowUp'), altKey: true })
+
+    expect(options.restoreQueue).toHaveBeenCalledOnce()
+  })
+
   it('gives arrows, Enter, Tab, and Escape to file completion before slash/history/send', () => {
     const options = baseOptions()
     const { result } = renderHook(() => useComposerKeyDown(options))

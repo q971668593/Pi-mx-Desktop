@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GetMessagesResult } from './session-history'
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn(), disk: vi.fn(), meta: vi.fn() }))
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn(), disk: vi.fn(), meta: vi.fn(), commitMeta: vi.fn() }))
 vi.mock('@renderer/lib/ipc-client', () => ({ ipcClient: { invoke: mocks.invoke } }))
 vi.mock('@renderer/lib/session-history', () => ({
   fetchSessionHistoryTail: mocks.fetch, getSessionMessagesFromDiskViaIpc: mocks.disk, clearSessionHistoryCache: vi.fn(),
 }))
 vi.mock('@renderer/lib/session-shell', () => ({ captureFocusFromUiStore: vi.fn() }))
-vi.mock('@renderer/lib/session-display-meta', () => ({ applyComposerDisplayMeta: mocks.meta }))
+vi.mock('@renderer/lib/session-display-meta', () => ({
+  applyComposerDisplayMeta: mocks.meta,
+  commitSessionDisplayMeta: mocks.commitMeta,
+}))
 vi.mock('@renderer/lib/rewind-metadata', () => ({ refreshSessionTree: vi.fn() }))
 vi.mock('@renderer/lib/subagent-session-preview', () => ({ isCurrentSubagentSessionPreview: () => false }))
 vi.mock('sonner', () => ({ toast: { warning: vi.fn(), error: vi.fn(), success: vi.fn() } }))
@@ -74,6 +77,20 @@ describe('rewind history session isolation', () => {
     expect(current.historyTotalCount).toBe(5)
     expect(current.historyLoading).toBe(true)
     expect(mocks.meta).not.toHaveBeenCalled()
+  })
+
+  it('prefers the live worker model and thinking over the rewound branch metadata', async () => {
+    const live = { model: 'CloseAI/live-model', thinkingLevel: 'high' }
+    mocks.invoke.mockResolvedValue({ leafId: 'leaf-old', sessionMeta: live })
+    mocks.fetch.mockResolvedValue({
+      ...history,
+      sessionMeta: { model: 'CloseAI/disk-model', thinkingLevel: 'low' },
+    })
+
+    expect(await navigateSessionToEntry('entry-a')).toBe(true)
+    expect(mocks.commitMeta).toHaveBeenCalledWith('/sessions/a.jsonl', live)
+    expect(mocks.meta).toHaveBeenCalledWith(live)
+    expect(useUIStore.getState().runState).toMatchObject(live)
   })
 
   it('keeps ordinary rewind working in the current session', async () => {

@@ -2,7 +2,6 @@ import { shell, BrowserWindow } from 'electron'
 import type { AppUpdateAvailableInfo } from '@shared/app-update'
 import { configStore, type StoreSchema } from '../../config-store'
 import { previewAiActivityGlow } from '../../ai-activity-glow'
-import { asrConfigForSettingsResponse, loadAsrConfig, saveAsrConfig } from '../../asr-config-store'
 import { getMainWindow } from '../../window'
 import { invalidateAdapterCatalog } from '../../../extension-compat/adapter-loader'
 import { workerManager } from '../../worker-manager'
@@ -34,22 +33,14 @@ export function registerSettingsHandlers(): void {
   registerHandlerWithSchema('ipc:settings.get', settingsGetSchema, async (req) => {
     if (req.key) {
       const key = req.key as keyof StoreSchema
-      if (key === 'asrConfig') {
-        return { settings: { asrConfig: asrConfigForSettingsResponse(loadAsrConfig()) } }
-      }
       return { settings: { [req.key]: configStore.get(key) } }
     }
     const all = { ...configStore.getAll() }
-    all.asrConfig = asrConfigForSettingsResponse(loadAsrConfig())
     return { settings: all }
   })
 
   registerHandlerWithSchema('ipc:settings.set', settingsSetSchema, async (req) => {
     const key = req.key as keyof StoreSchema
-    if (key === 'asrConfig') {
-      saveAsrConfig(req.value as StoreSchema['asrConfig'])
-      return { key: req.key, value: asrConfigForSettingsResponse(loadAsrConfig()) }
-    }
     if (key === 'agentRuntime') {
       const current = configStore.get('agentRuntime')
       const next = req.value as StoreSchema['agentRuntime']

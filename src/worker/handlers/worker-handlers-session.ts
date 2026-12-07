@@ -20,6 +20,7 @@ import {
   baseEvent,
   emit,
   currentSessionModelKey,
+  emitSessionModelState,
   listSessions,
   availableThinkingLevels,
 } from '../worker-runtime.js'
@@ -71,8 +72,9 @@ export async function handleSetmodel(msg: WorkerIncomingMessage, reply: WorkerRe
     if (bound && bound !== st.session.thinkingLevel) setSessionThinkingPreservingDefault(bound)
     const thinkingLevel = st.session.thinkingLevel
     const levels = availableThinkingLevels()
+    const leafId = currentConfigLeafId()
     emit({ ...baseEvent(), type: 'run', phase: 'state', model: actualModel, thinkingLevel, availableThinkingLevels: levels })
-    reply({ type: 'setModel-done', modelId: actualModel, thinkingLevel, availableThinkingLevels: levels })
+    reply({ type: 'setModel-done', modelId: actualModel, thinkingLevel, availableThinkingLevels: levels, ...(leafId !== undefined ? { leafId } : {}) })
   } catch (e: unknown) {
     // setModel 在写默认之后才可能抛错（如 setThinkingLevel 重钳制）：同样还原默认。
     restoreGlobalDefault()
@@ -103,13 +105,18 @@ function setSessionThinkingPreservingDefault(level: string): void {
   }
 }
 
+function currentConfigLeafId(): string | null | undefined {
+  return st.session?.sessionManager?.getLeafId?.()
+}
+
 export async function handleSetthinkinglevel(msg: WorkerIncomingMessage, reply: WorkerReply): Promise<void> {
         setSessionThinkingPreservingDefault(String(msg.level ?? ''))
         if (st.session) {
           const modelStr = currentSessionModelKey()
           emit({ ...baseEvent(), type: 'run', phase: 'state', model: modelStr, thinkingLevel: st.session.thinkingLevel, availableThinkingLevels: availableThinkingLevels() })
         }
-        reply({ type: 'setThinkingLevel-done' })
+        const leafId = currentConfigLeafId()
+        reply({ type: 'setThinkingLevel-done', ...(leafId !== undefined ? { leafId } : {}) })
         return
 }
 
@@ -150,11 +157,28 @@ export async function handleListsessions(msg: WorkerIncomingMessage, reply: Work
 }
 
 
+const METADATA_ONLY_ENTRY_TYPES = new Set(['model_change', 'thinking_level_change', 'session_info', 'label'])
+
+function isOnlyMetadataAheadOfLeaf(
+  sm: NonNullable<typeof st.session>['sessionManager'],
+  targetLeafId: string | null,
+): boolean {
+  if (sm.getLeafId?.() === targetLeafId) return true
+  const branch = sm.getBranch?.()
+  if (!branch?.length) return false
+  const index = targetLeafId === null ? -1 : branch.findIndex((entry) => entry.id === targetLeafId)
+  if (index < 0 && targetLeafId !== null) return false
+  const tail = branch.slice(index + 1)
+  return tail.length > 0 && tail.every((entry) => METADATA_ONLY_ENTRY_TYPES.has(entry.type))
+}
+
 function applyLeafOverrideToLiveSession(leafId: string | null | undefined): void {
   // Rebinding a running session must not discard its newly appended prompt or tool results.
   if (leafId === undefined || !st.session || isSessionBusy()) return
   try {
     const sm = st.session.sessionManager
+    // Rebinding with a pre-switch leaf must not orphan freshly appended model/thinking metadata.
+    if (isOnlyMetadataAheadOfLeaf(sm, leafId)) return
     if (leafId === null) {
       sm.resetLeaf?.()
     } else if (typeof leafId === 'string' && leafId.length > 0) {
@@ -352,6 +376,7 @@ export async function handleNavigatetree(msg: WorkerIncomingMessage, reply: Work
           } as Parameters<typeof navSession.navigateTree>[1]
           const result = await navSession.navigateTree(String(msg.targetId ?? ''), navOpts)
           const leafId = navSession.sessionManager.getLeafId?.() ?? null
+          if (!result.cancelled && st.session === navSession) emitSessionModelState()
           reply({
             type: 'navigateTree-done',
             cancelled: result.cancelled,

@@ -4,12 +4,21 @@
     "idle": "空闲",
     "idleHint": "当前没有运行中的任务；发送消息后这里会显示速度与用量。",
     "running": "运行中",
+    "starting": "正在启动会话",
+    "waitingModel": "等待模型回复",
+    "replying": "正在回复",
     "failed": "失败",
     "thinking": "思考中",
-    "toolRunning": "工具中",
-    "waitingUi": "等待输入",
+    "toolRunning": "正在运行工具",
+    "waitingUi": "等你操作",
     "retrying": "重试中",
     "stopping": "停止中…"
+  },
+  "activity": {
+    "runningTool": "正在运行 {{tool}}",
+    "retryIn": "{{seconds}} 秒后重试",
+    "turnSeconds": "本轮 {{seconds}} 秒",
+    "turnMinutes": "本轮 {{minutes}} 分 {{seconds}} 秒"
   },
   "metrics": {
     "tokens": "tokens",

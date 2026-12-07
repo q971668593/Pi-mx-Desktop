@@ -13,7 +13,6 @@ export function SettingsSaveBar({ wide = false }: { wide?: boolean }) {
     const ok = await save()
     if (ok) {
       toast.success(t('common:settingsSaved'))
-      window.dispatchEvent(new Event('pi-desktop:asr-config-saved'))
     } else {
       // Known refusals from the main process get their own explanation.
       const message = String((takeLastSettingsSaveError() as Error | null)?.message ?? '')

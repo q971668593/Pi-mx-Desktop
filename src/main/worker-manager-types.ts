@@ -28,6 +28,12 @@ export type WorkerSlot = {
   agentTurnActive: boolean
   /** Last time turn became idle (ms); used for idle TTL eviction */
   lastIdleAt: number
+  /**
+   * Last time any message arrived from the worker (ms). A slot claiming
+   * `agentTurnActive` while nothing arrives for a long stretch is stuck
+   * (the SDK never emitted its idle event); the watchdog strips the flag.
+   */
+  lastWorkerEventAt: number
   /** Last time this slot was foreground (ms) */
   lastForegroundAt: number
   sdkFallback: boolean
@@ -35,6 +41,12 @@ export type WorkerSlot = {
   stopping: boolean
   /** Fork/clone RPCs awaiting a session switch; such slots are not reused for other sessions. */
   identityOpsInFlight?: number
+  /**
+   * Ring buffer of the worker's recent stderr lines (crash forensics). Fed from
+   * attachWorkerHandlers' stderr hook; the recovery policy reads it to classify the
+   * crash (auth/model-removed/payload/resource) before deciding whether to respawn.
+   */
+  stderrTail?: string[]
 }
 
 export type WorkerAppEventForward = {

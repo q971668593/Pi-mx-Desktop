@@ -60,6 +60,12 @@ describe('explainMissingCommands', () => {
     expect(out.servers[0].error).toBe('Command not found (ENOENT): /nonexistent-mcp-bin')
   })
 
+  it('explains embedded arguments instead of ENOENT (pi 1.8+)', () => {
+    const cfgs = [{ name: 'broken', config: { command: 'npx -y foo' } }]
+    const out = explainMissingCommands(report, cfgs, () => false)
+    expect(out.servers[0].error).toBe('command must not embed arguments since pi 1.8 — split "npx -y foo" into command + args')
+  })
+
   it('leaves connected, remote and resolvable servers alone', () => {
     const out = explainMissingCommands(report, configs, (cmd) => cmd !== '/nonexistent-mcp-bin')
     expect(out.servers[1]).toBe(report.servers[1])

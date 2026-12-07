@@ -20,10 +20,10 @@ describe('ComposerCompactionBanner', () => {
     expect(screen.queryByText(/compacting context/i)).toBeNull()
   })
 
-  it('tells the user they can keep sending while compaction runs', () => {
+  it('tells the user when they can send their draft', () => {
     useUIStore.setState({ compactingSessions: { '/s.jsonl': true } })
     render(<ComposerCompactionBanner />)
-    expect(screen.getByText(/compacting context/i)).toBeTruthy()
+    expect(screen.getByText(/send when compaction finishes/i)).toBeTruthy()
   })
 
   it('disappears when compaction ends', () => {

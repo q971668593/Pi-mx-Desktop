@@ -5,6 +5,7 @@ import {
   GitBranch,
   GitCommitHorizontal,
   Globe,
+  Layers,
   ListTree,
   Network,
   PanelRight,
@@ -28,6 +29,7 @@ const CORE_PANEL_ICONS: Record<string, AppIconComponent> = {
   git: GitCommitHorizontal,
   team: Users,
   browser: Globe,
+  canvas: Layers,
   intercom: Network,
 }
 

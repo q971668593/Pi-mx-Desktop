@@ -10,6 +10,7 @@ import {
   evictIdleWorkers,
   pruneIdleWorkersByTimeout,
   remapSessionWorkerSlot,
+  resetStuckAgentTurns,
   rejectPendingWorkerRequests,
   slotRequest,
 } from '../worker-manager-pool'
@@ -59,6 +60,7 @@ function fakeSlot(poolKey: string, cwd: string, active: boolean, lastFg = Date.n
     initPromise: null,
     agentTurnActive: active,
     lastIdleAt: Date.now(),
+    lastWorkerEventAt: Date.now(),
     lastForegroundAt: lastFg,
     sdkFallback: false,
     autoRestartEnabled: true,
@@ -575,6 +577,47 @@ describe('extension UI foreground isolation', () => {
       'ipc:extension-ui-dismiss',
       expect.objectContaining({ type: 'extension-ui-dismiss', id: 'foreground-dialog' }),
     )
+  })
+})
+
+describe('resetStuckAgentTurns watchdog', () => {
+  it('should_strip_agentTurnActive_when_slot_has_been_silent_past_the_stuck_threshold', () => {
+    const slot = fakeSlot('/s/a', '/w', true)
+    slot.lastWorkerEventAt = Date.now() - 31 * 60_000
+    const fresh = fakeSlot('/s/b', '/w', true)
+    fresh.lastWorkerEventAt = Date.now() - 5 * 60_000
+    const idle = fakeSlot('/s/c', '/w', false)
+    idle.lastWorkerEventAt = Date.now() - 60 * 60_000
+    const pool = new Map<string, WorkerSlot>([
+      ['/s/a', slot],
+      ['/s/b', fresh],
+      ['/s/c', idle],
+    ])
+
+    const reset = resetStuckAgentTurns(pool)
+
+    expect(reset).toBe(1)
+    expect(slot.agentTurnActive).toBe(false)
+    expect(fresh.agentTurnActive).toBe(true)
+    expect(idle.agentTurnActive).toBe(false)
+  })
+
+  it('should_refresh_lastWorkerEventAt_when_any_message_arrives', () => {
+    const transport = makeFakeTransport()
+    const slot = fakeSlot('/s/a', '/w', true)
+    slot.worker = transport
+    slot.lastWorkerEventAt = 0
+
+    attachWorkerHandlers(slot, transport, {
+      mainWindow: null,
+      onAppEvent: vi.fn(),
+      onSlotExit: vi.fn(),
+    })
+
+    const before = Date.now()
+    transport.emitMessage({ type: 'pong' } as WorkerResponsePayload)
+
+    expect(slot.lastWorkerEventAt).toBeGreaterThanOrEqual(before)
   })
 })
 

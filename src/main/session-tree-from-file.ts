@@ -53,7 +53,8 @@ export async function flattenTreeFromSessionFile(
   }
 
   const fileEntries = sm.loadEntriesFromFile(sessionFile) as SessionEntry[]
-  const entries = fileEntries.filter((e) => e.type !== 'session' && e.id)
+  // `usage` entries (pi 1.8+ appendUsage) record spend, not conversation structure: keep them out of the tree.
+  const entries = fileEntries.filter((e) => e.type !== 'session' && e.type !== 'usage' && e.id)
 
   const labelsById = new Map<string, string>()
   for (const e of entries) {

@@ -172,7 +172,7 @@ describe('model.set on a session without a live worker', () => {
     mocks.workerManager.hasLiveSession.mockReturnValue(false)
     const result = await setModel({ sessionFile: '/sessions/a.jsonl', provider: 'magpie', modelId: 'deepseek' })
     expect(result).toMatchObject({ modelId: 'magpie/deepseek' })
-    expect(mocks.overrides.set).toHaveBeenCalledWith(normalizeSessionKey('/sessions/a.jsonl'), 'magpie', 'deepseek')
+    expect(mocks.overrides.set).toHaveBeenCalledWith(normalizeSessionKey('/sessions/a.jsonl'), 'magpie', 'deepseek', undefined)
     // Selecting a model must never boot a worker (that is what made it slow).
     expect(mocks.workerManager.start).not.toHaveBeenCalled()
     expect(mocks.workerManager.setModelWithThinking).not.toHaveBeenCalled()

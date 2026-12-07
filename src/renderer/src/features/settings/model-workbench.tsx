@@ -13,10 +13,17 @@ import {
 } from '@renderer/components/icons'
 import { Switch } from '@renderer/components/ui/switch'
 import { cn } from '@renderer/lib/utils'
-import type { PiModelsProviderConfig } from '@shared/ipc-contract'
+import type { ModelInfo, PiModelsProviderConfig } from '@shared/ipc-contract'
+import {
+  computeSpecFillPatch,
+  resolveUpstreamModelSpec,
+  type UpstreamCatalogSnapshot,
+} from '@shared/models-dev-catalog-core'
 import type { ProviderPreset } from './model-provider-presets'
+import { ModelAutocompleteBar } from './model-autocomplete-bar'
 import { ModelCatalogPicker } from './model-catalog-picker'
 import { ModelEntryEditor, type LocalModelEntry } from './model-entry-editor'
+import { ensureUpstreamCatalogLoaded } from './upstream-model-catalog'
 import { ProviderAvatar, maskApiKey } from './models-settings-shared'
 import { useMagpieQuotas } from '@renderer/features/quota/use-magpie-quotas'
 import { hasQuotaData, pickPrimaryWindow } from '@renderer/features/quota/status-quota'
@@ -83,6 +90,9 @@ export function ModelWorkbench({
   fetchingProviderId,
   reloadingProviderId,
   remoteCatalog,
+  upstreamCatalog,
+  upstreamCatalogLoading,
+  sdkModels,
   expandedLocalModel,
   onToggleLocalModel,
   onOpenAddProvider,
@@ -117,6 +127,11 @@ export function ModelWorkbench({
   fetchingProviderId: string | null
   reloadingProviderId?: string | null
   remoteCatalog: Record<string, { ids: string[]; error?: string }>
+  /** models.dev 上游目录快照（可选，缺省时联想退化为仅远端/SDK） */
+  upstreamCatalog?: UpstreamCatalogSnapshot | null
+  upstreamCatalogLoading?: boolean
+  /** 当前 SDK 活跃模型目录（离线联想兜底） */
+  sdkModels?: ModelInfo[]
   expandedLocalModel: Record<string, boolean>
   onToggleLocalModel: (rowKey: string) => void
   onOpenAddProvider: () => void
@@ -157,6 +172,8 @@ export function ModelWorkbench({
   )
 
   const totalEnabled = useMemo(() => allModels.filter((m) => m.enabled).length, [allModels])
+
+
 
   const scopedModels = useMemo(() => {
     if (effectiveScope === 'enabled-all') {
@@ -203,6 +220,28 @@ export function ModelWorkbench({
     for (const m of activeJsonModels) map.set(m.id, m)
     return map
   }, [activeJsonModels])
+
+  // 目录联想依赖：本地已添加模型 id 集合 + 每个本地模型命中的上游规格（models.dev）
+  const activeLocalIds = useMemo(() => new Set(activeJsonModels.map((m) => m.id)), [activeJsonModels])
+  const activeBaseUrl = activeProvider?.jsonConfig?.baseUrl
+  const matchedSpecsByModelId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof resolveUpstreamModelSpec>>()
+    if (!upstreamCatalog?.models?.length || !activeProvider) return map
+    for (const m of activeJsonModels) {
+      map.set(m.id, resolveUpstreamModelSpec(upstreamCatalog, m.id, { providerId: activeProvider.id, baseUrl: activeBaseUrl }))
+    }
+    return map
+  }, [upstreamCatalog, activeJsonModels, activeProvider, activeBaseUrl])
+  const fillableModels = useMemo(() => {
+    const list: Array<{ id: string; patch: Partial<LocalModelEntry> }> = []
+    for (const m of activeJsonModels) {
+      const spec = matchedSpecsByModelId.get(m.id)
+      if (!spec) continue
+      const patch = computeSpecFillPatch(m, spec, { overwriteExisting: false })
+      if (Object.keys(patch).length > 0) list.push({ id: m.id, patch })
+    }
+    return list
+  }, [matchedSpecsByModelId, activeJsonModels])
 
   const activeRemote = activeProvider ? remoteCatalog[activeProvider.id] : undefined
   const unaddedRemoteIds = useMemo(() => {
@@ -399,6 +438,22 @@ export function ModelWorkbench({
                     >
                       {t('models.manualAdd')}
                     </button>
+                    {fillableModels.length > 0 && (
+                      <button
+                        type="button"
+                        data-testid={`fill-missing-specs-${activeProvider.id}`}
+                        title={t('models.fillMissingSpecs', { count: fillableModels.length })}
+                        className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1 text-[12px] font-medium text-primary hover:bg-primary/10"
+                        onClick={() => {
+                          for (const item of fillableModels) {
+                            onUpdateLocalModel(activeProvider.id, item.id, item.patch)
+                          }
+                        }}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        <span>{t('models.fillMissingSpecs', { count: fillableModels.length })}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={cn(btnOutline, 'inline-flex items-center gap-1 px-2.5 py-1 text-[12px]')}
@@ -511,6 +566,28 @@ export function ModelWorkbench({
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* models.dev 联想添加条：输入即联想上游目录/远端接口/SDK，回车一键添加（自动带规格） */}
+        {activeProvider?.kind === 'json' && (
+          <div className="border-b border-border/60 bg-[var(--bg-1)]/35 px-4 py-2.5">
+            <ModelAutocompleteBar
+              providerId={activeProvider.id}
+              baseUrl={activeBaseUrl}
+              catalog={upstreamCatalog ?? null}
+              catalogLoading={upstreamCatalogLoading === true}
+              remoteIds={activeRemote?.ids ?? []}
+              remoteError={activeRemote?.error}
+              fetchingRemote={isFetchingActive}
+              sdkModels={(sdkModels ?? []).filter((m) => m.provider === activeProvider.id)}
+              localIds={activeLocalIds}
+              onEnsureCatalog={() => void ensureUpstreamCatalogLoaded()}
+              onAddModel={(id) => onAddRemoteModel(activeProvider.id, id)}
+              onAddAllRemote={() => onAddAllRemote(activeProvider.id)}
+              onFetchRemote={() => onFetchRemote(activeProvider.id)}
+              onOpenBatchAdd={() => onManualAdd(activeProvider.id)}
+            />
           </div>
         )}
 
@@ -819,6 +896,19 @@ export function ModelWorkbench({
                       <ModelEntryEditor
                         model={localEntry}
                         expanded={true}
+                        matchedSpec={matchedSpecsByModelId.get(localEntry.id) ?? null}
+                        onApplySpec={
+                          matchedSpecsByModelId.get(localEntry.id)
+                            ? () =>
+                                onUpdateLocalModel(
+                                  activeProvider.id,
+                                  localEntry.id,
+                                  computeSpecFillPatch(localEntry, matchedSpecsByModelId.get(localEntry.id)!, {
+                                    overwriteExisting: true,
+                                  }),
+                                )
+                            : undefined
+                        }
                         onToggleExpand={() => onToggleLocalModel(rowKey)}
                         onChange={(patch) => onUpdateLocalModel(activeProvider.id, localEntry.id, patch)}
                         onRemove={() => onRemoveLocalModel(activeProvider.id, localEntry.id)}

@@ -5,6 +5,7 @@ export type FilePreviewMode =
   | 'code'
   | 'text'
   | 'pdf'
+  | 'docx'
   | 'binary'
   | 'sheet'
 
@@ -53,11 +54,13 @@ export function resolveFilePreviewMode(relativePath: string): FilePreviewMode {
   if (ext === 'md' || ext === 'markdown') return 'markdown'
   if (ext === 'html' || ext === 'htm') return 'html'
   if (ext === 'pdf') return 'pdf'
+  if (ext === 'docx') return 'docx'
   if (CODE_EXT.has(ext)) return 'code'
   if (TEXT_EXT.has(ext)) return 'text'
   if (SHEET_EXT.has(ext)) return 'sheet'
   if (ARCHIVE_EXT.has(ext) || AUDIO_EXT.has(ext) || VIDEO_EXT.has(ext)) return 'binary'
-  if (['doc', 'docx', 'rtf', 'odt', 'pages'].includes(ext)) return 'binary'
+  // doc/rtf/odt/pages 没有可靠的纯 JS 解析器（mammoth 只支持 docx），维持系统打开。
+  if (['doc', 'rtf', 'odt', 'pages'].includes(ext)) return 'binary'
   return 'text'
 }
 
@@ -84,6 +87,7 @@ export function fileKindLabel(name: string): string {
     txt: 'Text',
     log: 'Log',
     pdf: 'PDF',
+    docx: 'Word',
     png: 'Image',
     jpg: 'Image',
     jpeg: 'Image',

@@ -7,6 +7,7 @@ import { showAppUpdateDialog } from '@renderer/lib/app-update-notify'
 
 import { useSettingsDraft } from '@renderer/features/settings/settings-draft-context'
 import { PiSettingsPanel } from '@renderer/features/settings/pi-settings-panel'
+import { PromptPolishSettingsSection } from '@renderer/features/settings/prompt-polish-settings-section'
 import { AppearanceThemeEditor } from '@renderer/features/settings/appearance-theme-editor'
 import { AppearanceBackground } from '@renderer/features/settings/appearance-background'
 import { SettingsPageHeader } from '@renderer/features/settings/settings-shell'
@@ -41,7 +42,7 @@ function ShortcutBindingsRow() {
   const { t } = useTranslation()
   const [bindings, setBindings] = useState(readShortcutBindings)
   const [listen, setListen] = useState<ShortcutId | null>(null)
-  const ids: ShortcutId[] = ['commandPalette', 'shortcuts', 'completionNotification']
+  const ids: ShortcutId[] = ['commandPalette', 'shortcuts', 'completionNotification', 'promptPolish']
   return (
     <div className="space-y-2">
       {ids.map((id) => (
@@ -104,7 +105,6 @@ export function GeneralSettings() {
   const [appVersion, setAppVersion] = useState('')
   const [updateCheck, setUpdateCheck] = useState<string | null>(null)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
-  const [advancedOpen, setAdvancedOpen] = useState(false)
   const updateCheckAttemptRef = useRef(0)
   const mountedRef = useRef(true)
 
@@ -170,7 +170,7 @@ export function GeneralSettings() {
             current: result.update.currentVersion,
           }),
         )
-        showAppUpdateDialog(result.update)
+        showAppUpdateDialog(result.update, { autoStart: true })
       } else if (result.status === 'up-to-date') {
         setUpdateCheck(t('settings:general.updateLatest', { version: result.latestVersion }))
       } else {
@@ -274,6 +274,8 @@ export function GeneralSettings() {
         <ShortcutBindingsRow />
       </SettingsSection>
 
+      <PromptPolishSettingsSection />
+
       <SettingsSection
         title={t('settings:general.sidebarSection')}
         description={t('settings:general.sidebarSectionDesc')}
@@ -313,21 +315,7 @@ export function GeneralSettings() {
         )}
       </SettingsSection>
 
-      <SettingsSection
-        title={t('settings:general.workersAdvanced')}
-        action={
-          <button
-            type="button"
-            className="text-xs text-muted-foreground/70 hover:text-foreground"
-            onClick={() => setAdvancedOpen((open) => !open)}
-            aria-expanded={advancedOpen}
-          >
-            {advancedOpen ? t('settings:general.hideAdvanced') : t('settings:general.showAdvanced')}
-          </button>
-        }
-      >
-        {advancedOpen ? (
-          <>
+      <SettingsSection title={t('settings:general.workersAdvanced')}>
             <SettingRow
               label={t('settings:general.maxSessionWorkers')}
               description={t('settings:general.maxSessionWorkersDesc')}
@@ -362,8 +350,6 @@ export function GeneralSettings() {
                 className={numberInputCls}
               />
             </SettingRow>
-          </>
-        ) : null}
       </SettingsSection>
     </div>
   )

@@ -20,7 +20,11 @@ const FIRST_MESSAGE_MAX = 4000
 const CONCURRENCY = 8
 // v3: added lastUserMessageTime. The rename forces one re-parse instead of trusting v2 states
 // that cannot answer "when did the user last send a message" without it.
-const CACHE_FILE = 'session-list-cache.v3.json'
+// v4: added indexed delegate lanes (acp_delegate toolResult rows). v3 states cannot answer
+// "which delegates did this session dispatch" without re-reading, so force one re-parse.
+const CACHE_FILE = 'session-list-cache.v4.json'
+/** Per-session cap on indexed delegate lanes — a session can dispatch hundreds over its life. */
+const DELEGATE_INDEX_CAP = 200
 
 type FileState = {
   size: number
@@ -41,6 +45,29 @@ type FileState = {
   lastActivityTime?: number
   /** Timestamp of the newest *user* message — the moment the user last hit send. */
   lastUserMessageTime?: number
+  /** acp_delegate lanes indexed from toolResult rows, keyed by insertion; merged per runId. */
+  delegates?: IndexedDelegateLane[]
+}
+
+/**
+ * One acp_delegate lane as reconstructed from the parent's transcript. The tool result carries
+ * `details.kind === 'delegate'` twice per run: once at dispatch (status 'running') and once when
+ * the completion notification triggers the parent's resume turn (status terminal + duration/file).
+ * This is the only durable mapping between a runId and the session that dispatched it — the
+ * delegate's own transcript is a root session with no parentSession pointer.
+ */
+export type IndexedDelegateLane = {
+  runId: string
+  agent: string
+  task: string
+  status: string
+  /** Timestamp of the dispatch row — the lane's birth. */
+  startedAt?: number
+  /** Timestamp of the newest row seen for this runId. */
+  updatedAt?: number
+  durationMs?: number
+  file?: string
+  preview?: string
 }
 
 export type IncrementalSessionRow = {
@@ -148,6 +175,8 @@ function applyLine(state: FileState, line: string): void {
     state.name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : undefined
   }
   if (entry.type !== 'message') return
+  // Delegate lanes are toolResult rows — extracted here, before the user/assistant filter below.
+  indexDelegateLine(state, entry)
   state.messageCount++
   const message = entry.message as Json | undefined
   if (!message || typeof message.role !== 'string' || !('content' in message)) return
@@ -162,6 +191,42 @@ function applyLine(state: FileState, line: string): void {
   if (!state.firstMessage && message.role === 'user') {
     const text = textOf(message)
     if (text) state.firstMessage = text.slice(0, FIRST_MESSAGE_MAX)
+  }
+}
+
+function indexDelegateLine(state: FileState, entry: Json): void {
+  const message = entry.message as Json | undefined
+  const details = message?.details as Json | undefined
+  if (!details || details.kind !== 'delegate') return
+  const runId = typeof details.runId === 'string' ? details.runId : ''
+  if (!runId) return
+  const stamp =
+    typeof message?.timestamp === 'number' ? message.timestamp : Date.parse(String(entry.timestamp ?? ''))
+  const at = Number.isNaN(stamp) ? undefined : stamp
+  const status = typeof details.status === 'string' ? details.status : ''
+  const lanes = (state.delegates ??= [])
+  let lane = lanes.find((item) => item.runId === runId)
+  if (!lane) {
+    if (lanes.length >= DELEGATE_INDEX_CAP) return
+    lane = {
+      runId,
+      agent: typeof details.agent === 'string' ? details.agent : 'agent',
+      task: typeof details.task === 'string' ? details.task : '',
+      status,
+      startedAt: at,
+      updatedAt: at,
+    }
+    lanes.push(lane)
+    return
+  }
+  if (at !== undefined && (lane.updatedAt ?? 0) <= at) {
+    // A terminal row must never be overwritten by a replayed dispatch row, and a fresh row
+    // never downgrades a lane that already terminated — same precedence as the renderer merge.
+    lane.status = status
+    lane.updatedAt = at
+    if (typeof details.durationMs === 'number') lane.durationMs = details.durationMs
+    if (typeof details.file === 'string') lane.file = details.file
+    if (typeof details.preview === 'string') lane.preview = details.preview
   }
 }
 
@@ -294,6 +359,67 @@ export async function listSessionsIncremental(
   if (changed) scheduleSave()
   rows.sort((a, b) => b.modified.getTime() - a.modified.getTime())
   return rows
+}
+
+/**
+ * Indexed delegate lanes of one transcript. `refresh` pulls any appended bytes in first so a lane
+ * dispatched moments ago is visible without waiting for the owning project's next list refresh;
+ * pass `refresh: false` when the caller just wants whatever the cache already knows.
+ */
+export async function indexedDelegateLanesForFile(
+  path: string,
+  options?: { userDataDir?: string; refresh?: boolean },
+): Promise<IndexedDelegateLane[]> {
+  const cache = loadStates(options?.userDataDir)
+  let state = cache.get(path)
+  if (options?.refresh !== false) {
+    if (!existsSync(path)) {
+      // 文件已被删除/移走：cache 里的幽灵条目必须清掉，
+      // 否则 delegateOwnerForRunId 会永远返回一个不存在的主人。
+      if (state) {
+        cache.delete(path)
+        scheduleSave()
+      }
+      state = undefined
+    } else {
+      try {
+        const refreshed = await refreshFile(path, state)
+        state = refreshed ?? undefined
+        if (refreshed) {
+          cache.set(path, refreshed)
+          scheduleSave()
+        }
+      } catch {
+        /* keep the cached view */
+      }
+    }
+  }
+  return state?.delegates ?? []
+}
+
+/** Reverse lookup: which transcript dispatched this runId, according to the cache. */
+export function delegateOwnerForRunId(runId: string, options?: { userDataDir?: string }): string | null {
+  const cache = loadStates(options?.userDataDir)
+  for (const [path, state] of cache) {
+    if (state.delegates?.some((lane) => lane.runId === runId)) return path
+  }
+  return null
+}
+
+/** Batch reverse lookup in a single pass over the cache — the attention poller's shape. */
+export function delegateOwnersForRunIds(runIds: string[], options?: { userDataDir?: string }): Record<string, string> {
+  const wanted = new Set(runIds)
+  const owners: Record<string, string> = {}
+  if (!wanted.size) return owners
+  const cache = loadStates(options?.userDataDir)
+  for (const [path, state] of cache) {
+    if (!state.delegates) continue
+    for (const lane of state.delegates) {
+      if (wanted.has(lane.runId) && !(lane.runId in owners)) owners[lane.runId] = path
+    }
+    if (Object.keys(owners).length >= wanted.size) break
+  }
+  return owners
 }
 
 export function resetIncrementalSessionListForTests(): void {

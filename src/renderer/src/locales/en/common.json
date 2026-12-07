@@ -32,6 +32,7 @@
     "revealInExplorer": "Reveal in File Explorer",
     "revealFailed": "Could not open path",
     "noSessions": "No sessions",
+    "showMoreSessions": "Show older conversations ({{count}} more)",
     "timeNow": "now",
     "timeMinutes_one": "{{count}} min",
     "timeMinutes_other": "{{count}} min",
@@ -149,7 +150,8 @@
   },
   "attention": {
     "needsYou": "Needs you",
-    "done": "Just finished"
+    "done": "Just finished",
+    "waiting": "{{count}} sub-agent(s) still running"
   },
   "composer": {
     "placeholder": "Message or / command",
@@ -177,7 +179,9 @@
     "browserDesc": "Built-in browser (experimental)",
     "unregistered": "Unregistered panel: {{id}}",
     "team": "Team",
-    "teamDesc": "Five-role board: drag lanes to change status, dispatch roles in background"
+    "teamDesc": "Five-role board: drag lanes to change status, dispatch roles in background",
+    "canvas": "Canvas",
+    "canvasDesc": "AI canvas: sandbox previews, charts, markdown, delegation trees, device streams & spatial boards"
   },
   "settings": {
     "title": "Settings",
@@ -422,7 +426,10 @@
     "speedHistory": "Recent average",
     "speedHistoryHint": "Average real output rate over recent runs, used when this run reported no token usage.",
     "speedUnknown": "Output rate",
-    "speedUnknownHint": "No speed data yet; it appears after the first completed run."
+    "speedUnknownHint": "No speed data yet; it appears after the first completed run.",
+    "waiting": "{{count}} waiting",
+    "waitingShort": "Waiting for sub-agents",
+    "delegates": "Sub-agents"
   },
   "sessionReload": {
     "success": "Session data refreshed",
@@ -719,5 +726,69 @@
     "loadLog": "Show log",
     "tags": "Tags",
     "remotes": "Remote repositories"
+  },
+  "pluginsHub": {
+    "github": {
+      "section": "Accounts on this computer",
+      "refresh": "Check again",
+      "checking": "Checking the GitHub sign-in…",
+      "failed": "Could not check. Try again with the button on the right.",
+      "signedIn": "GitHub CLI is signed in as {{login}} ({{host}})",
+      "tokenInvalid": "GitHub CLI remembers {{login}}, but the sign-in has expired. Run gh auth login in a terminal.",
+      "signedOut": "GitHub CLI is not signed in. Run gh auth login in a terminal.",
+      "ghMissing": "GitHub CLI (gh) is not installed. Pushing still works; to let the agent read PRs and issues, install gh and run gh auth login.",
+      "tokenKeyring": "token in the system keyring",
+      "tokenFile": "token in the gh config file",
+      "tokenEnv": "token from the {{name}} environment variable",
+      "scopes": "Scopes: {{scopes}}",
+      "author": "Commit author: {{name}}{{email}}",
+      "authorMissing": "No commit author set. Run git config --global user.name and user.email in a terminal.",
+      "push": "Push / pull sign-in: {{helper}}",
+      "helperManager": "Git Credential Manager (kept in the system credential store)",
+      "helperStore": "plain-text file ~/.git-credentials",
+      "helperCache": "memory cache, asks again after a while",
+      "helperKeychain": "macOS Keychain",
+      "helperNone": "not set, pushes may ask for your account each time",
+      "gitMissing": "Git was not found.",
+      "note": "When the agent runs git or gh, it uses these sign-ins from this computer. pi itself stores no GitHub account."
+    },
+    "title": "Plugins",
+    "searchPlaceholder": "Search",
+    "filterAll": "All",
+    "filterMcp": "Connectors",
+    "filterSkills": "Skills",
+    "filterExtensions": "Extensions",
+    "add": "Add",
+    "addMcp": "Add MCP connector",
+    "manageSkills": "Manage skills",
+    "manageExtensions": "Manage extensions",
+    "manageAdapters": "Manage desktop adapters",
+    "yourPlugins": "Your plugins",
+    "curatedSection": "Featured integrations",
+    "showAll": "Show all",
+    "showLess": "Show less",
+    "badgeBuiltIn": "Built-in",
+    "badgeMcp": "Connector",
+    "badgeSkill": "Skill",
+    "badgeExtension": "Extension",
+    "badgeAdapted": "Verified",
+    "localMcpServer": "Local MCP server",
+    "remoteMcpServer": "Remote MCP connector",
+    "configure": "Configure",
+    "install": "Install",
+    "installed": "Installed",
+    "emptyInstalled": "No active plugins or skills yet",
+    "emptyMatch": "No matching plugins found",
+    "npmSection": "pi packages on npm",
+    "npmSectionHint": "Same source as pi.dev/packages; installs for all projects",
+    "npmSearching": "Searching npm…",
+    "npmEmpty": "No matching pi packages on npm either",
+    "showAllCount": "Show all {{count}}"
+  },
+  "recovery": {
+    "resumedToast": "Interrupted process detected — state recovered, resuming automatically",
+    "giveupFallback": "This session failed to auto-recover several times; automatic retries are paused. Send any message to continue — the conversation is fully preserved.",
+    "resumeFailedFallback": "Automatic recovery did not complete. The conversation is fully preserved — send any message to continue.",
+    "bootOrphanHint": "\"{{file}}\" had an unfinished task when the app last exited. Open the session to resume it automatically."
   }
 }

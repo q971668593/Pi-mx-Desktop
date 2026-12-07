@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionTreeOverlay } from './session-tree-overlay'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { navigateSessionToEntry } from '@renderer/lib/session-rewind'
+import { requestTimelineViewEntry } from '@renderer/features/timeline/timeline-view-jump'
 
 vi.mock('@renderer/lib/session-rewind', () => ({ navigateSessionToEntry: vi.fn(async () => true) }))
 vi.mock('@renderer/lib/session-fork', () => ({ forkSessionFromEntry: vi.fn(async () => true) }))
@@ -20,6 +21,7 @@ const nodes = [
 const rAF = () => new Promise((r) => requestAnimationFrame(() => r(null)))
 
 beforeEach(() => {
+  vi.mocked(requestTimelineViewEntry).mockClear()
   useUIStore.setState({
     currentWorkspace: '/tmp/proj',
     historySessionFile: '/tmp/proj/session.jsonl',
@@ -35,38 +37,62 @@ afterEach(() => {
 })
 
 describe('SessionTreeOverlay interaction', () => {
-  it('Escape closes the overlay', () => {
+  it('Enter views the selected node and closes the overlay', async () => {
     const onClose = vi.fn()
     render(<SessionTreeOverlay open onClose={onClose} />)
 
-    fireEvent.keyDown(window, { key: 'Escape' })
+    // Default selection prefers the last non-leaf node (u1 here).
+    fireEvent.keyDown(window, { key: 'Enter' })
+    await rAF()
 
+    expect(requestTimelineViewEntry).toHaveBeenCalledWith('u1')
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('clicking a node opens the node detail, and Escape closes the detail before the overlay', () => {
+  it('Enter on the current leaf is a no-op that keeps the overlay open', async () => {
     const onClose = vi.fn()
     render(<SessionTreeOverlay open onClose={onClose} />)
 
-    fireEvent.click(screen.getByRole('button', { name: /第一条用户消息/i }))
-    expect(document.querySelector('[data-session-node-detail]')).not.toBeNull()
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    fireEvent.keyDown(window, { key: 'Enter' })
+    await rAF()
 
-    // The dialog owns Escape while it is open, so the overlay behind it stays put.
-    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(requestTimelineViewEntry).not.toHaveBeenCalled()
+    expect(navigateSessionToEntry).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('the node detail offers an explicit continue action instead of a click gesture', async () => {
+  it('double click rewinds and closes the overlay', async () => {
     const onClose = vi.fn()
     render(<SessionTreeOverlay open onClose={onClose} />)
 
-    fireEvent.click(screen.getByRole('button', { name: /第一条用户消息/i }))
-    // 树上的主动作是「从此开子分支」（= 回到该轮之前 + 原文回填），Fork 新会话只是次按钮。
-    const detail = document.querySelector('[data-session-node-detail]') as HTMLElement
-    fireEvent.click(within(detail).getByRole('button', { name: /Branch from here|从此开子分支/i }))
+    fireEvent.doubleClick(screen.getByRole('button', { name: /第一条用户消息/i }))
     await rAF()
 
     expect(navigateSessionToEntry).toHaveBeenCalledWith('u1')
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('ArrowLeft folds and ArrowRight expands a foldable branch in the overlay', () => {
+    useUIStore.setState({
+      rewindTreeNodes: [
+        { id: 'u1', parentId: null, depth: 0, entryType: 'message', role: 'user', preview: '起点', isLeaf: false },
+        { id: 'u2a', parentId: 'u1', depth: 1, entryType: 'message', role: 'user', preview: '分支A', isLeaf: false },
+        { id: 'u3a', parentId: 'u2a', depth: 2, entryType: 'message', role: 'user', preview: '分支A后续', isLeaf: false },
+        { id: 'u2b', parentId: 'u1', depth: 1, entryType: 'message', role: 'user', preview: '分支B', isLeaf: true },
+      ] as never,
+    })
+
+    render(<SessionTreeOverlay open onClose={() => {}} />)
+    // Select 分支A via click
+    fireEvent.click(screen.getByRole('button', { name: /分支A$/i }))
+    expect(screen.getByRole('button', { name: /分支A后续/i })).toBeTruthy()
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(screen.queryByRole('button', { name: /分支A后续/i })).toBeNull()
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(screen.getByRole('button', { name: /分支A后续/i })).toBeTruthy()
   })
 })

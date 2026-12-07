@@ -256,6 +256,39 @@
     "idle": "{{count}} 个子 Agent 已完成",
     "stateRunning": "进行中",
     "stateDone": "已完成",
-    "stateFailed": "失败"
+    "stateFailed": "失败",
+    "stateStale": "已中断",
+    "activity": "正在调 {{tool}}"
+  },
+  "delegateCompletion": {
+    "completed": "已完成",
+    "failed": "失败"
+  },
+  "roster": {
+    "title": "子代理",
+    "empty": "当前没有子代理",
+    "emptyHint": "主 AI 派出子代理后会出现在这里",
+    "summary": "共 {{total}} 个",
+    "summaryRunning": "{{running}} 个在跑 · 共 {{total}} 个",
+    "showAll": "全部显示",
+    "hideDone": "隐藏已完成",
+    "hide": "隐藏",
+    "hiddenCount": "已隐藏 {{count}} 个（点「全部显示」恢复）",
+    "openPreview": "查看子代理会话",
+    "noSessionFile": "子会话文件不存在（可能已被清理）",
+    "ownerUnknown": "归属未知",
+    "state": {
+      "running": "运行中",
+      "completed": "已完成",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "stale": "已中断"
+    },
+    "taskArchive": "正文 {{id}}",
+    "taskReplayed": "同一份正文已复用",
+    "scopeCurrent": "当前对话",
+    "scopeAll": "全部（{{total}}）",
+    "emptyCurrent": "这个对话还没派过子代理",
+    "emptyCurrentHint": "全局还有 {{total}} 个子代理，都在别的对话里。"
   }
 }

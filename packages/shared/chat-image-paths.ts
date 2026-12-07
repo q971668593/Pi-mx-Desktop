@@ -7,16 +7,24 @@ const IMAGE_EXTENSION = /\.(?:png|jpe?g|webp|gif|bmp)$/i
  * （`generated-images/a.png` 里的 `/a.png`）会被当成根路径，变成两个错误的 ref。
  */
 const IMAGE_PATH =
-  /file:\/\/[^\r\n<>|"'`]+?\.(?:png|jpe?g|webp|gif|bmp)\b|(?<![A-Za-z0-9_])[A-Za-z]:[\\/][^\r\n<>|"'`]+?\.(?:png|jpe?g|webp|gif|bmp)\b|\\\\[^\r\n<>|"'`]+?\.(?:png|jpe?g|webp|gif|bmp)\b|(?<![.:/\w\\-])\/[^\r\n<>|"'`]*?\.(?:png|jpe?g|webp|gif|bmp)\b/gi
+  /file:\/\/[^\r\n<>|"'`]+?\.(?:png|jpe?g|webp|gif|bmp)\b|(?<![A-Za-z0-9_])[A-Za-z]:[\\/][^\r\n<>|"'`]+?\.(?:png|jpe?g|webp|gif|bmp)\b|\\\\[^\r\n<>|"'`]+?\.(?:png|jpe?g|webp|gif|bmp)\b|(?<![.:/\\\p{L}\p{N}_-])\/[^\r\n<>|"'`]*?\.(?:png|jpe?g|webp|gif|bmp)\b/giu
 /**
  * 工作区内相对路径（`generated-images/route-plan-a.png`）。
  *
  * 生图工具/`read` 的产出一律是相对路径，旧实现只认绝对路径，于是 AI 生成完的图
  * 在时间线里只有一行「读了 xxx.png」、永远不出现缩略图。
  * 前置断言排除绝对路径/URL 的中间段（`C:\a\b.png` 不会被再认成 `a\b.png`）。
+ *
+ * 目录段用「排除法」而非 \w：\w 只认 ASCII，中文项目里的 `.文档/AI产物/承诺书盖章图/x.jpg`
+ * 整体匹配失败，残缺的尾巴还会被 POSIX 绝对分支错认成 `/AI产物/x.jpg`，解析到不存在的
+ * 盘根目录、预览永远不可用。排除空白、路径分隔符、Windows 保留字符和中文句读标点，
+ * 让 CJK/全角字母数字目录名能整段进匹配。
  */
-const RELATIVE_IMAGE_PATH =
-  /(?<![.:/\\\w-])(?:\.{1,2}[\\/])?(?:[\w.@-]+[\\/])+[\w.@-]+\.(?:png|jpe?g|webp|gif|bmp)\b/gi
+const REL_SEG = "[^\\s\\\\/<>:\"'|?*`，。、；：！？（）()【】\\[\\]《》「」『』]+"
+const RELATIVE_IMAGE_PATH = new RegExp(
+  `(?<![.:/\\\\\\p{L}\\p{N}_-])(?:\\.{1,2}[\\\\/])?(?:${REL_SEG}[\\\\/])+${REL_SEG}\\.(?:png|jpe?g|webp|gif|bmp)\\b`,
+  'giu',
+)
 
 function cleanImagePath(value: string): string {
   let path = value.trim().replace(/^["'`(<\[]+|["'`)>,.;:!?\]]+$/g, '')

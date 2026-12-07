@@ -14,8 +14,10 @@ type RuntimeSlice = Pick<
   | 'sessionRuntimeRunning'
   | 'sessionWaitingUi'
   | 'sessionSettledUnseen'
+  | 'sessionDelegatesWaiting'
   | 'sessionAttention'
   | 'setSessionRuntimeRunning'
+  | 'setSessionDelegatesWaiting'
   | 'setSessionWaitingUi'
   | 'markSessionSettled'
   | 'markSessionViewed'
@@ -47,6 +49,16 @@ function flagOn(flags: Record<string, boolean> | undefined, sessionFile: string)
   )
 }
 
+function delegatesWaitingOf(counts: Record<string, number>, sessionFile: string): number {
+  const key = runtimeKey(sessionFile)
+  if (!key) return 0
+  if (typeof counts[key] === 'number') return counts[key]
+  for (const [existing, count] of Object.entries(counts)) {
+    if (count > 0 && sessionFilesEqual(existing, sessionFile)) return count
+  }
+  return 0
+}
+
 function dropAttentionKey(
   attention: Record<string, SessionAttention>,
   sessionFile: string,
@@ -65,6 +77,7 @@ function projectAttention(
     | 'sessionRuntimeRunning'
     | 'sessionWaitingUi'
     | 'sessionSettledUnseen'
+    | 'sessionDelegatesWaiting'
     | 'historySessionFile'
     | 'sessionAttention'
   >,
@@ -77,6 +90,7 @@ function projectAttention(
     waitingUi: flagOn(state.sessionWaitingUi || {}, sessionFile),
     settledUnseen: flagOn(state.sessionSettledUnseen || {}, sessionFile),
     viewing: sessionFilesEqual(state.historySessionFile, sessionFile),
+    delegatesWaiting: delegatesWaitingOf(state.sessionDelegatesWaiting || {}, sessionFile),
   })
   if (value !== 'idle') next[key] = value
   return next
@@ -87,6 +101,7 @@ export function createRuntimeSlice(set: StoreSet): RuntimeSlice {
     sessionRuntimeRunning: {},
     sessionWaitingUi: {},
     sessionSettledUnseen: {},
+    sessionDelegatesWaiting: {},
     sessionAttention: {},
     setSessionRuntimeRunning: (sessionFile, running) =>
       set((state) => {
@@ -135,6 +150,23 @@ export function createRuntimeSlice(set: StoreSet): RuntimeSlice {
           sessionSettledUnseen,
           sessionAttention: projectAttention(next, sessionFile),
         }
+      }),
+    setSessionDelegatesWaiting: (counts) =>
+      set((state) => {
+        // 全量替换语义：主进程上报什么就是什么。键统一规范化，未出现的会话计数为 0。
+        const nextCounts: Record<string, number> = {}
+        for (const [file, count] of Object.entries(counts || {})) {
+          const key = runtimeKey(file)
+          if (key && count > 0) nextCounts[key] = count
+        }
+        // 受影响的会话 = 旧键 ∪ 新键（计数归零的也要重投影，把 waiting 摘掉）。
+        const affected = new Set([...Object.keys(state.sessionDelegatesWaiting || {}), ...Object.keys(nextCounts)])
+        let sessionAttention = state.sessionAttention || {}
+        const base = { ...state, sessionDelegatesWaiting: nextCounts }
+        for (const file of affected) {
+          sessionAttention = projectAttention({ ...base, sessionAttention }, file)
+        }
+        return { sessionDelegatesWaiting: nextCounts, sessionAttention }
       }),
     reconcileSessionRuntimeIdle: (sessionFile) =>
       set((state) => {

@@ -96,6 +96,12 @@ export function checkServer(name: string, config: McpServerConfig): string[] {
   const hasCommand = typeof config.command === 'string' && config.command.trim() !== ''
   const hasUrl = typeof config.url === 'string' && config.url.trim() !== ''
   if (hasCommand === hasUrl) problems.push('needs either command or url')
+  // pi 1.8+ (cross-spawn 7.1.2) treats a command with embedded arguments as one executable
+  // reference, which cannot resolve. A bare first token (no path separators) cannot be a
+  // spaced executable path either, so this shape is guaranteed broken and must be split.
+  if (hasCommand && /\s/.test(String(config.command).trim()) && !/[/\\]/.test(String(config.command).trim().split(/\s+/)[0])) {
+    problems.push('command: no embedded arguments since pi 1.8 — split into command + args')
+  }
   if (hasUrl && !/^https?:\/\//i.test(String(config.url))) problems.push('url: must start with http:// or https://')
   if (config.type === 'sse') problems.push('type: sse is not supported, use streamable HTTP')
   if (config.args !== undefined && !(Array.isArray(config.args) && config.args.every((a) => typeof a === 'string'))) problems.push('args: list of strings')

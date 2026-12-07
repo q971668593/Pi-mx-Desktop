@@ -181,6 +181,22 @@ describe('useComposerSend submission arbitration', () => {
     expect(inputHistory.recordSent).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['steer', 'prompt.steer'],
+    ['followUp', 'prompt.followUp'],
+  ] as const)('routes %s to the running session', async (queue, method) => {
+    mocks.turnActive.mockReturnValue(true)
+    const { result } = renderSender('Follow-up instruction')
+
+    await act(async () => { await result.current.sendCurrent({ queue }) })
+
+    expect(mocks.invoke).toHaveBeenCalledWith(method, expect.objectContaining({
+      sessionFile: 'C:/sessions/current.jsonl',
+      text: 'Follow-up instruction',
+    }))
+    expect(mocks.appendOptimistic).not.toHaveBeenCalled()
+  })
+
   it.each(['project', 'home', 'sandbox'] as const)(
     'should_keep_the_created_%s_session_as_the_first_prompt_target_during_navigation',
     async (kind) => {

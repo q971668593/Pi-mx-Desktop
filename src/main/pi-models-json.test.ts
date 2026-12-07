@@ -133,6 +133,8 @@ describe('active SDK model config persistence', () => {
       },
     }
 
+    // No baseline in the request (legacy caller): preserving everything external is the
+    // data-loss-free default — nothing the user might not have seen is ever dropped.
     await expect(writeModelsConfigWithSdk(draft, sdk, agentDir)).resolves.toEqual({
       ok: true,
       path: join(agentDir, 'models.json'),
@@ -149,6 +151,192 @@ describe('active SDK model config persistence', () => {
         },
       },
     })
+  })
+
+  it('keeps fields the UI manages but only strips the ones the user deleted (baseline diff)', async () => {
+    const agentDir = createAgentDir()
+    const sdk = createSdk()
+    writeFileSync(
+      join(agentDir, 'models.json'),
+      `${JSON.stringify(
+        {
+          providers: {
+            magpie: {
+              name: 'Magpie',
+              api: 'openai-completions',
+              baseUrl: 'https://api.invalid/v1',
+              apiKey: 'sk-live',
+              models: [
+                { id: 'm1', contextWindow: 8192, cost: { input: 1, output: 2 } },
+                { id: 'm2', contextWindow: 4096 },
+              ],
+            },
+          },
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    )
+
+    // The panel's projection of the file (what the user saw): carries the UI-managed keys.
+    const baseline: PiModelsConfig = {
+      providers: {
+        magpie: {
+          name: 'Magpie',
+          api: 'openai-completions',
+          baseUrl: 'https://api.invalid/v1',
+          apiKey: 'sk-live',
+          models: [
+            { id: 'm1', contextWindow: 8192, cost: { input: 1, output: 2 } },
+            { id: 'm2', contextWindow: 4096 },
+          ],
+        },
+      },
+    }
+    // The user cleared the API key, removed m1's cost and deleted m2 in the panel.
+    const draft: PiModelsConfig = {
+      providers: {
+        magpie: {
+          name: 'Magpie',
+          api: 'openai-completions',
+          baseUrl: 'https://api.invalid/v1',
+          models: [{ id: 'm1', contextWindow: 8192 }],
+        },
+      },
+    }
+
+    await expect(writeModelsConfigWithSdk(draft, sdk, agentDir, baseline)).resolves.toEqual({
+      ok: true,
+      path: join(agentDir, 'models.json'),
+    })
+
+    const saved = JSON.parse(readFileSync(join(agentDir, 'models.json'), 'utf8'))
+    expect(saved.providers.magpie.apiKey).toBeUndefined()
+    expect(saved.providers.magpie.models).toHaveLength(1)
+    expect(saved.providers.magpie.models[0].cost).toBeUndefined()
+    expect(saved.providers.magpie.models[0].contextWindow).toBe(8192)
+  })
+
+  it('keeps providers and models added outside the panel (pi CLI / manual edits)', async () => {
+    const agentDir = createAgentDir()
+    const sdk = createSdk()
+    writeFileSync(
+      join(agentDir, 'models.json'),
+      `${JSON.stringify(
+        {
+          providers: {
+            magpie: {
+              name: 'Magpie',
+              api: 'openai-completions',
+              baseUrl: 'https://api.invalid/v1',
+              models: [
+                { id: 'panel-model', contextWindow: 8192 },
+                // Imported by the pi CLI after the panel loaded: the user never saw it.
+                { id: 'cli-imported', contextWindow: 32768 },
+              ],
+            },
+            // Provider the subscription import flow added outside the desktop panel.
+            'cli-provider': {
+              name: 'CLI import',
+              api: 'anthropic-messages',
+              baseUrl: 'https://cli.invalid/v1',
+              models: [{ id: 'subscription-model', contextWindow: 200000 }],
+            },
+          },
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    )
+
+    const baseline: PiModelsConfig = {
+      providers: {
+        magpie: {
+          name: 'Magpie',
+          api: 'openai-completions',
+          baseUrl: 'https://api.invalid/v1',
+          models: [{ id: 'panel-model', contextWindow: 8192 }],
+        },
+      },
+    }
+    // Autosave of an unrelated edit — nothing deleted by the user.
+    const draft: PiModelsConfig = {
+      providers: {
+        magpie: {
+          name: 'Magpie Renamed',
+          api: 'openai-completions',
+          baseUrl: 'https://api.invalid/v1',
+          models: [{ id: 'panel-model', contextWindow: 8192 }],
+        },
+      },
+    }
+
+    await writeModelsConfigWithSdk(draft, sdk, agentDir, baseline)
+
+    const saved = JSON.parse(readFileSync(join(agentDir, 'models.json'), 'utf8'))
+    expect(saved.providers['cli-provider']).toBeDefined()
+    const ids = saved.providers.magpie.models.map((model: { id: string }) => model.id)
+    expect(ids).toContain('panel-model')
+    expect(ids).toContain('cli-imported')
+    expect(saved.providers.magpie.name).toBe('Magpie Renamed')
+  })
+
+  it('unknown-to-the-UI keys (headers/compat/oauth/modelOverrides) are always preserved', async () => {
+    const agentDir = createAgentDir()
+    const sdk = createSdk()
+    writeFileSync(
+      join(agentDir, 'models.json'),
+      `${JSON.stringify(
+        {
+          providers: {
+            oauth: {
+              name: 'OAuth provider',
+              api: 'mistral-conversations',
+              baseUrl: 'https://api.invalid/v1',
+              oauth: 'radius',
+              headers: { 'x-provider': 'keep' },
+              models: [{ id: 'm1', contextWindow: 8192, compat: { requiresThinkingAsText: true } }],
+              modelOverrides: { m1: { cost: { input: 9 } } },
+            },
+          },
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    )
+
+    // Panel projection carries none of the unknown keys; even a baseline-diff write must keep them.
+    const baseline: PiModelsConfig = {
+      providers: {
+        oauth: {
+          name: 'OAuth provider',
+          api: 'mistral-conversations',
+          baseUrl: 'https://api.invalid/v1',
+          models: [{ id: 'm1', contextWindow: 8192 }],
+        },
+      },
+    }
+    const draft: PiModelsConfig = {
+      providers: {
+        oauth: {
+          name: 'OAuth provider',
+          api: 'mistral-conversations',
+          baseUrl: 'https://api.invalid/v1',
+          models: [{ id: 'm1', contextWindow: 8192 }],
+        },
+      },
+    }
+
+    await writeModelsConfigWithSdk(draft, sdk, agentDir, baseline)
+
+    const saved = JSON.parse(readFileSync(join(agentDir, 'models.json'), 'utf8'))
+    expect(saved.providers.oauth.oauth).toBe('radius')
+    expect(saved.providers.oauth.headers).toEqual({ 'x-provider': 'keep' })
+    expect(saved.providers.oauth.modelOverrides).toEqual({ m1: { cost: { input: 9 } } })
+    expect(saved.providers.oauth.models[0].compat).toEqual({ requiresThinkingAsText: true })
   })
 
   it('preserves null thinking mappings and unknown nested fields during read projection', async () => {

@@ -72,4 +72,22 @@ describe('session model overrides', () => {
     writeFileSync(filePath, JSON.stringify({ version: 0, overrides: [{ sessionFile: A }, { sessionFile: B, provider: 'p', modelId: 'm', requestedAt: 1 }] }))
     expect(createSessionModelOverrides({ filePath }).list()).toEqual([{ sessionFile: B, provider: 'p', modelId: 'm', requestedAt: 1 }])
   })
+
+  it('marks a failed apply in place and persists it', () => {
+    let clock = 100
+    const store = ledger({ now: () => clock })
+    store.set(A, 'magpie', 'missing')
+    expect(store.markApplyFailed(A)).toBe(true)
+    expect(store.get(A)).toMatchObject({ modelId: 'missing', lastApplyFailedAt: 100 })
+    // Reloading the file keeps the mark — this is what stops the optimistic UI fill.
+    clock = 200
+    store.set(A, 'magpie', 'retry')
+    expect(store.get(A)).toMatchObject({ modelId: 'retry' })
+    expect(store.get(A)?.lastApplyFailedAt).toBeUndefined()
+  })
+
+  it('markApplyFailed reports false when there is nothing to mark', () => {
+    const store = ledger()
+    expect(store.markApplyFailed(A)).toBe(false)
+  })
 })

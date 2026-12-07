@@ -50,12 +50,31 @@ export function emptyForm(): McpForm {
   return { name: '', kind: 'stdio', command: '', args: '', env: '', cwd: '', url: '', headers: '', description: '', timeout: '', exposure: 'codemode' }
 }
 
+/** Shell-ish words: quotes group. Backslashes are kept literal — Windows paths use them as separators. */
+function shellWords(s: string): string[] {
+  const words: string[] = []
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(s))) words.push(m[1] ?? m[2] ?? m[3])
+  return words
+}
+
 export function toForm(name: string, config: Config): McpForm {
+  // pi 1.8+ rejects commands with embedded arguments. Pre-split the classic launcher case
+  // (`npx -y foo`) so opening and saving the form repairs the config; spaced executable
+  // paths (first token contains a separator) are left alone for the user to judge.
+  let command = str(config.command)
+  let args = Array.isArray(config.args) ? config.args.map(String).join('\n') : ''
+  const words = shellWords(command)
+  if (words.length > 1 && !/[/\\]/.test(words[0])) {
+    command = words[0]
+    args = [...words.slice(1), ...args.split('\n').filter(Boolean)].join('\n')
+  }
   return {
     name,
     kind: typeof config.url === 'string' ? 'http' : 'stdio',
-    command: str(config.command),
-    args: Array.isArray(config.args) ? config.args.map(String).join('\n') : '',
+    command,
+    args,
     env: joinPairs(config.env, '='),
     cwd: str(config.cwd),
     url: str(config.url),

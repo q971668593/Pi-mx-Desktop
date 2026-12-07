@@ -1,6 +1,6 @@
 // Worker Manager - multi-session utility process pool (sessionKey + workspace keys)
 
-import { type BrowserWindow } from 'electron'
+import { app, type BrowserWindow } from 'electron'
 import type { AdapterCatalog } from '../extension-compat/adapter-schema'
 import type { AppEvent } from '@shared/app-events'
 import type {
@@ -28,19 +28,22 @@ import {
   pruneIdleWorkersByTimeout,
   pruneIdleWorkersNow,
   remapSessionWorkerSlot,
+  resetStuckAgentTurns,
   slotRequest,
 } from './worker-manager-pool'
 import type { GoalRoundStart, WorkerInitResult, WorkerSlot } from './worker-manager-types'
 import { normalizeSessionKey, workspacePoolKey } from './worker-session-key'
 import { getSessionGoalStore } from './session-goals-instance'
 import { buildLessonRulesSection } from './feedback-lessons-store'
-import { isWslWindowsPath } from '@shared/wsl-path'
+import { isWslWindowsPath, windowsPathToWsl, wslPathToWindows } from '@shared/wsl-path'
+import { workspacePathsEqual } from '@shared/workspace-path'
 import { getAgentRuntimeConfig, isWslRuntimeActive } from './wsl/runtime-config'
 import { normalizeWorkspaceCwd } from './wsl/workspace-path'
 import { readMaxSessionWorkers } from './worker-pool-config'
 import { shouldForwardEventToRenderer } from './worker-event-filter'
 import { configStore } from './config-store'
 import { unlink } from 'node:fs/promises'
+import { join } from 'node:path'
 import { createNewSessionInPool, nextWorkspacePoolKey } from './worker-manager-new-session'
 import { readSessionMetaFromFile, sessionFilePathForFs } from './session-file-meta'
 import {
@@ -55,6 +58,15 @@ import { remoteTap } from './remote/tap'
 import { getRunLedger } from './run-ledger-instance'
 import { getSessionModelOverrides } from './session-model-overrides-instance'
 import { applyPendingSessionModel } from './apply-pending-session-model'
+import {
+  clearRecoveryBudget,
+  planCrashRecovery,
+  quickTailUnfinished,
+  readRecoveryBudget,
+  writeRecoveryBudget,
+  type RecoveryNotice,
+} from './recovery-orchestrator'
+import { decideRecovery, recordAttempt } from './recovery-policy'
 
 interface InitResult extends WorkerInitResult {}
 
@@ -79,6 +91,12 @@ export class WorkerManager {
    * 等于在对话进行到一半时换掉它正在用的模型注册表。改成先给空闲槽位重载，忙到 turn 结束再补。
    */
   private readonly pendingModelReload = new Set<string>()
+  /**
+   * 崩溃即时恢复进行中的会话。ensure 内的懒恢复钩子看到标记直接跳过——
+   * 崩溃路径由 handleCrashRecovery 显式发 recoverTurn 并记账，懒钩子只负责
+   * 用户手动重开/app 重启两种情况。没有这个互斥，一次崩溃会被记两次预算、弹两次提示。
+   */
+  private readonly recoveryInFlight = new Set<string>()
   private idleTimer: ReturnType<typeof setInterval> | null = null
 
   setMainWindow(win: BrowserWindow): void {
@@ -90,6 +108,7 @@ export class WorkerManager {
     if (this.idleTimer) return
     this.idleTimer = setInterval(() => {
       try {
+        resetStuckAgentTurns(this.pool)
         pruneIdleWorkersByTimeout(this.pool, this.foregroundPoolKey, Date.now(), this.mainWindow)
       } catch {
         /* ignore */
@@ -264,9 +283,11 @@ export class WorkerManager {
       })
       if (existing.initPromise) await existing.initPromise
       // Bind live session on worker; a failed/cancelled load must reach the caller.
-      await this.requestOnSlot(existing, 'loadSession', { sessionFile: sk })
+      const leafId = getSessionLeafOverride(sk)
+      await this.requestOnSlot(existing, 'loadSession', { sessionFile: sk, ...(leafId !== undefined ? { leafId } : {}) })
       existing.sessionFile = sk
       await this.applyPendingSessionModel(existing, sk)
+      this.lazyResumeCrashedTurn(sk, existing)
       return this.initResultFromSlot(existing)
     }
 
@@ -276,7 +297,8 @@ export class WorkerManager {
       if (reusable.initPromise) await reusable.initPromise
       // Commit point: the worker may cancel or fail the switch and keep its old
       // session, so the pool identity only moves after loadSession succeeds.
-      await this.requestOnSlot(reusable, 'loadSession', { sessionFile: sk })
+      const leafId = getSessionLeafOverride(sk)
+      await this.requestOnSlot(reusable, 'loadSession', { sessionFile: sk, ...(leafId !== undefined ? { leafId } : {}) })
       if (reusable.stopping) throw new Error('Worker stopped')
       const oldKey = reusable.poolKey
       const wasForeground = this.foregroundPoolKey === oldKey
@@ -286,6 +308,7 @@ export class WorkerManager {
       this.pool.set(sk, reusable)
       if (wasForeground) this.foregroundPoolKey = sk
       await this.applyPendingSessionModel(reusable, sk)
+      this.lazyResumeCrashedTurn(sk, reusable)
       return this.initResultFromSlot(reusable)
     }
 
@@ -329,6 +352,7 @@ export class WorkerManager {
       mainWindow: this.mainWindow,
     })
 
+    this.lazyResumeCrashedTurn(sk, slot)
     return this.initResultFromSlot(slot)
   }
 
@@ -338,11 +362,39 @@ export class WorkerManager {
    * normal pi API — but selecting a model no longer has to boot a worker + parse a huge file.
    */
   private async applyPendingSessionModel(slot: WorkerSlot, sessionKey: string): Promise<void> {
-    await applyPendingSessionModel(
+    const overrides = getSessionModelOverrides()
+    const before = overrides.get(sessionKey)
+    const applied = await applyPendingSessionModel(
       (type, data) => this.requestOnSlot(slot, type, data),
-      getSessionModelOverrides(),
+      overrides,
       sessionKey,
     )
+    if (!applied && before && !before.lastApplyFailedAt) {
+      // First failure for this pick: tell the renderer once so the user sees why the session
+      // fell back, instead of the pick silently vanishing from the composer.
+      this.notifySessionModelApplyFailed(before, sessionKey)
+    }
+  }
+
+  private notifySessionModelApplyFailed(
+    pending: { provider: string; modelId: string; thinkingLevel?: string },
+    sessionKey: string,
+  ): void {
+    try {
+      if (!this.mainWindow || this.mainWindow.isDestroyed()) return
+      this.mainWindow.webContents.send('ipc:events', {
+        type: 'session-model-apply-failed',
+        sessionFile: sessionKey,
+        workspaceId: this.cwd || undefined,
+        provider: pending.provider,
+        modelId: pending.modelId,
+        thinkingLevel: pending.thinkingLevel,
+        error: 'worker rejected the pending model pick',
+        timestamp: Date.now(),
+      })
+    } catch {
+      /* notification is best effort */
+    }
   }
 
   /** A session already bound to a live (not stopping) worker. */
@@ -469,6 +521,19 @@ export class WorkerManager {
           `[RunLedger] 上次退出时有 ${orphans.length} 个执行未收尾：`,
           orphans.map((row) => row.sessionFile),
         )
+        // 审查报告 P6 修法：app 整体重启后的恢复路径。设计决策——不自动拉起 worker
+        // （崩溃残留可能是用户已经不想继续的会话），但凡是「用户在等结果」的现场
+        // 都通知渲染层；用户打开会话时懒恢复钩子会自动续跑，无需手动。
+        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+          for (const orphan of orphans) {
+            if (!orphan.sessionFile || !quickTailUnfinished(orphan.sessionFile)) continue
+            this.notifyRecovery({
+              sessionFile: orphan.sessionFile,
+              phase: 'respawn-idle',
+              reason: 'boot-orphan-detected',
+            })
+          }
+        }
       }
     } catch (error) {
       console.warn('[RunLedger] 启动清理失败（忽略）:', error)
@@ -516,10 +581,23 @@ export class WorkerManager {
 
     if (slot.stopping || code === 0 || !slot.autoRestartEnabled) return
 
+    // 崩溃自愈：替代旧的「auto-restart disabled」死路。只在绑定了会话的 slot 上尝试；
+    // 恢复方案（要不要重启、退避多久、还是放弃）由 recovery-policy 决策层给出，
+    // 预算持久化，确定性失败（auth/模型缺失/输入必 400）直接短路放弃给诊断。
+    const sessionFile = slot.sessionFile
+    if (!sessionFile) {
+      this.notifyWorkerFatal(slot, code, 'detached-slot')
+      return
+    }
+    void this.handleCrashRecovery(slot, sessionFile, code).catch((error) => {
+      console.warn('[Recovery] 崩溃恢复编排自身异常（不影响主流程）:', error)
+      this.notifyWorkerFatal(slot, code, 'orchestrator-error')
+    })
+  }
+
+  private notifyWorkerFatal(slot: WorkerSlot, code: number, why: string): void {
     try {
-      process.stderr.write(
-        '[WorkerManager] Worker crashed; auto-restart is disabled — not spawning another worker\n',
-      )
+      process.stderr.write(`[WorkerManager] Worker crashed; recovery not attempted (${why})\n`)
     } catch {
       /* ignore */
     }
@@ -532,6 +610,176 @@ export class WorkerManager {
         message: 'Worker 已退出。请重新打开工作区；若界面空白请先结束任务管理器里多余的 pi Desktop 进程。',
       })
     }
+  }
+
+  private recoveryBudgetFilePath(): string {
+    return join(app.getPath('userData'), 'recovery-budget.json')
+  }
+
+  private notifyRecovery(notice: RecoveryNotice): void {
+    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+      this.mainWindow.webContents.send('ipc:session-recovery', notice)
+    }
+  }
+
+  /**
+   * 崩溃即时恢复：决策 →（必要时退避）→ respawn → 显式 recoverTurn。
+   * 记账点唯一：planCrashRecovery 在决策时记一次；懒恢复钩子在 recoveryInFlight
+   * 置位期间直接跳过，所以一次崩溃只记一次预算、只弹一次提示。
+   * 懒恢复钩子只负责用户手动重开/app 重启两种情况（那时本函数不在飞行中）。
+   */
+  private async handleCrashRecovery(slot: WorkerSlot, sessionFile: string, code: number): Promise<void> {
+    const budgetFile = this.recoveryBudgetFilePath()
+    const sk = normalizeSessionKey(sessionFile)
+    const plan = planCrashRecovery(
+      {
+        sessionFile,
+        cwd: slot.cwd,
+        exitCode: code,
+        stderrTail: slot.stderrTail,
+      },
+      budgetFile,
+    )
+    const { action } = plan
+    if (action.action === 'none') return
+    if (action.action === 'give-up') {
+      this.notifyRecovery({ sessionFile, phase: 'giveup', reason: action.reason, diagnosis: action.diagnosis })
+      return
+    }
+    this.recoveryInFlight.add(sk)
+    try {
+      this.notifyRecovery({ sessionFile, phase: 'started', reason: action.reason, delayMs: action.delayMs })
+      if (action.delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, action.delayMs))
+      }
+      try {
+        await this.ensureSessionWorker(sessionFile, slot.cwd)
+      } catch (error) {
+        console.warn('[Recovery] respawn 失败:', error)
+        this.notifyRecovery({
+          sessionFile,
+          phase: 'resume-failed',
+          reason: 'respawn-failed',
+          diagnosis: 'worker 重启失败——下次打开这个会话时会再次尝试恢复。',
+        })
+        return
+      }
+      this.notifyRecovery({ sessionFile, phase: 'respawned' })
+      if (action.action === 'respawn-idle') {
+        this.notifyRecovery({ sessionFile, phase: 'respawn-idle' })
+        return
+      }
+      // respawn-and-resume：显式续跑（懒钩子此时被互斥跳过，不会双触发）
+      const live = this.pool.get(sk)
+      if (!live || live.stopping) {
+        this.notifyRecovery({
+          sessionFile,
+          phase: 'resume-failed',
+          reason: 'slot-gone',
+          diagnosis: '自动续跑没有成功。对话记录完整保留——打开会话后手动发一条消息即可继续。',
+        })
+        return
+      }
+      type RecoverTurnResult = { willResume?: boolean; tailState?: string; error?: string } | null
+      let result: RecoverTurnResult = null
+      try {
+        result = (await this.requestOnSlot(live, 'recoverTurn')) as unknown as RecoverTurnResult
+      } catch (error) {
+        console.warn('[Recovery] recoverTurn 请求失败:', error)
+        this.notifyRecovery({
+          sessionFile,
+          phase: 'resume-failed',
+          reason: 'request-failed',
+          diagnosis: '自动续跑请求没有到达执行进程。对话记录完整保留，手动发一条消息即可继续。',
+        })
+        return
+      }
+      if (result?.willResume) {
+        this.notifyRecovery({ sessionFile, phase: 'resume-triggered' })
+      } else if (result?.tailState === 'settled' || result?.tailState === 'empty') {
+        // 精确诊断推翻粗判：turn 其实已收尾——闭环孤儿记录，这次不打扰用户
+        getRunLedger().releaseRun(sk)
+      } else {
+        this.notifyRecovery({
+          sessionFile,
+          phase: 'resume-failed',
+          reason: result?.error ?? 'unknown',
+          diagnosis: '自动续跑没有成功。对话记录完整保留——打开会话后手动发一条消息即可继续。',
+        })
+      }
+    } finally {
+      this.recoveryInFlight.delete(sk)
+    }
+  }
+
+  /**
+   * 懒恢复：会话 worker 绑定成功后的统一检查点（全系统唯一续跑入口）。
+   * 触发条件全部满足才动手：账本里有该会话的孤儿记录（上次崩溃/异常退出残留）
+   * + jsonl 尾部粗判未收尾 + 决策层放行（预算/确定性短路）。
+   * 幂等守卫：worker 侧 isStreaming 防御 + 精确尾部诊断兜底（竞态下用户抢先发消息则 no-op）。
+   */
+  private lazyResumeCrashedTurn(sk: string, slot: WorkerSlot): void {
+    // 恢复钩子永不抛错：它是 ensure 绑定路径上的附带检查，绝不能打断会话打开。
+    // （单测里 electron.app 可能没 mock，getRunLedger/getPath 会直接 throw）
+    try {
+      this.lazyResumeCrashedTurnInner(sk, slot)
+    } catch (error) {
+      console.warn('[Recovery] 懒恢复检查跳过（不影响会话绑定）:', error)
+    }
+  }
+
+  private lazyResumeCrashedTurnInner(sk: string, slot: WorkerSlot): void {
+    if (!sk || slot.agentTurnActive) return
+    // 崩溃即时恢复飞行中：由 handleCrashRecovery 显式续跑并记账，这里跳过防双记
+    if (this.recoveryInFlight.has(sk)) return
+    const ledger = getRunLedger()
+    const orphan = ledger.read().find((row) => row.sessionFile === sk && typeof row.orphanedAt === 'number')
+    if (!orphan) return
+    if (!quickTailUnfinished(sk)) {
+      // 账本说有孤儿但 jsonl 已收尾（可能崩溃发生在收尾后/前）——闭环记录，不打扰
+      ledger.releaseRun(sk)
+      return
+    }
+    const budgetFile = this.recoveryBudgetFilePath()
+    const budget = readRecoveryBudget(budgetFile, sk)
+    const action = decideRecovery({
+      userInitiated: false,
+      hasUnfinishedTurn: true,
+      errorClass: 'unknown',
+      budget,
+    })
+    if (action.action === 'give-up') {
+      this.notifyRecovery({
+        sessionFile: sk,
+        phase: 'giveup',
+        reason: action.reason,
+        diagnosis: action.diagnosis,
+      })
+      return
+    }
+    if (action.action !== 'respawn-and-resume') return
+
+    // 懒恢复发生在用户主动行为（打开会话）之后，退避纯属损失——立即执行。
+    void this.requestOnSlot(slot, 'recoverTurn')
+      .then((result) => {
+        const payload = result as { willResume?: boolean; tailState?: string; error?: string } | null
+        if (payload?.willResume) {
+          writeRecoveryBudget(budgetFile, sk, recordAttempt(budget, 'unknown'))
+          this.notifyRecovery({ sessionFile: sk, phase: 'resume-triggered' })
+        } else if (payload?.tailState === 'settled' || payload?.tailState === 'empty') {
+          // 精确诊断推翻粗判：turn 其实已收尾——闭环孤儿记录，这次不算恢复尝试
+          getRunLedger().releaseRun(sk)
+        }
+      })
+      .catch((error) => {
+        console.warn('[Recovery] recoverTurn 请求失败:', error)
+        this.notifyRecovery({
+          sessionFile: sk,
+          phase: 'resume-failed',
+          reason: 'request-failed',
+          diagnosis: '自动续跑请求没有到达执行进程。对话记录完整保留，手动发一条消息即可继续。',
+        })
+      })
   }
 
   async stop(): Promise<void> {
@@ -629,12 +877,6 @@ export class WorkerManager {
     return out
   }
 
-  hasLiveSession(sessionFile: string): boolean {
-    const sk = normalizeSessionKey(sessionFile)
-    const slot = sk ? this.pool.get(sk) : undefined
-    return Boolean(slot && !slot.stopping)
-  }
-
   /** Prompt text of the enabled session capabilities, applied from the next agent turn on. */
   async setCapabilities(sections: Record<string, string>, tools: string[], sessionFile?: string): Promise<void> {
     await this.request('setCapabilities', { sections, tools, sessionFile })
@@ -669,6 +911,14 @@ export class WorkerManager {
 
   async sendPrompt(text: string, sessionFile?: string): Promise<void> {
     await this.dispatchPrompt('prompt', text, sessionFile)
+    // 用户手动发消息成功 = 人工接管完成：预算清零（审查报告 P1 修法：手动重试重置计数）
+    if (sessionFile) {
+      try {
+        clearRecoveryBudget(this.recoveryBudgetFilePath(), normalizeSessionKey(sessionFile))
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   /**
@@ -784,9 +1034,12 @@ export class WorkerManager {
     await this.requestOnSlot(slot, 'abort', { sessionFile: sk })
   }
   async steer(text: string, sessionFile?: string): Promise<void> {
-    await this.pushGoalBeforeTurn(sessionFile)
-    await this.pushLessonsBeforeTurn(sessionFile)
-    await this.request('steer', { text, sessionFile })
+    // 与 dispatchPrompt 同款归一化：渲染层路径可能带大写盘符/反斜杠，
+    // 不归一化会让 goal/lessons 推送和 worker 查找各用各的 key。
+    const key = sessionFile ? normalizeSessionKey(sessionFile) : undefined
+    await this.pushGoalBeforeTurn(key)
+    await this.pushLessonsBeforeTurn(key)
+    await this.request('steer', { text, sessionFile: key })
   }
   async followUp(text: string, sessionFile?: string): Promise<void> {
     await this.dispatchPrompt('followUp', text, sessionFile)
@@ -1368,6 +1621,65 @@ export class WorkerManager {
 
   async runExtensionCommand(text: string): Promise<void> {
     await this.request('runExtensionCommand', { text })
+  }
+
+  /**
+   * 终端 CLI 对等命令（`!` shell 命令、导出、会话信息、导入）转发给持有
+   * `sessionFile` 的 worker。shell 命令可能跑很久，由用户手动停止。
+   * WSL 运行时下同步转换宿主机路径为 /mnt/c/...（输入/输出双向）。
+   */
+  async runCliCommand(
+    type: 'runBash' | 'abortBash' | 'exportSession' | 'sessionInfo' | 'lastAssistantText' | 'importSession',
+    data: { sessionFile: string } & Record<string, unknown>,
+  ): Promise<WorkerResponsePayload> {
+    const slot = await this.resolveSlotForRpc(data.sessionFile)
+    const wslDistro = slot.runtime.mode === 'wsl' ? slot.runtime.distro : null
+    const payload: Record<string, unknown> = { ...data }
+    if (wslDistro) {
+      if (typeof payload.sessionFile === 'string') payload.sessionFile = windowsPathToWsl(wslDistro, payload.sessionFile)
+      if (typeof payload.outputPath === 'string') payload.outputPath = windowsPathToWsl(wslDistro, payload.outputPath)
+      if (typeof payload.inputPath === 'string') payload.inputPath = windowsPathToWsl(wslDistro, payload.inputPath)
+    }
+    const r = await this.requestOnSlot(slot, type, payload)
+    if (wslDistro) {
+      if (type === 'exportSession' && typeof r.path === 'string' && r.path.startsWith('/')) {
+        return { ...r, path: wslPathToWindows(wslDistro, r.path) }
+      }
+      if (type === 'importSession' && typeof r.sessionFile === 'string' && r.sessionFile.startsWith('/')) {
+        return { ...r, sessionFile: wslPathToWindows(wslDistro, r.sessionFile) }
+      }
+    }
+    return r
+  }
+
+  /** Pick a ready worker from the active runtime without starting a new process. */
+  findReadyWorkerForPolish(sessionFile?: string | null, workspaceId?: string | null): WorkerSlot | null {
+    const ready = (slot: WorkerSlot | undefined): slot is WorkerSlot =>
+      !!slot && !slot.stopping && !slot.initPromise && this.slotMatchesCurrentRuntime(slot)
+
+    const exact = sessionFile ? this.pool.get(normalizeSessionKey(sessionFile)) : undefined
+    if (ready(exact)) return exact
+    if (workspaceId) {
+      for (const slot of this.pool.values()) {
+        if (ready(slot) && workspacePathsEqual(slot.cwd, workspaceId)) return slot
+      }
+    }
+    const foreground = this.foregroundPoolKey ? this.pool.get(this.foregroundPoolKey) : undefined
+    if (ready(foreground)) return foreground
+    for (const slot of this.pool.values()) {
+      if (ready(slot)) return slot
+    }
+    return null
+  }
+
+  async startPromptPolishOnSlot(slot: WorkerSlot, payload: Record<string, unknown>): Promise<{ ok: boolean }> {
+    const result = await slotRequest(slot, 'promptPolishStart', payload, { timeoutMs: 10_000 })
+    return { ok: result.ok !== false }
+  }
+
+  async cancelPromptPolishOnSlot(slot: WorkerSlot, polishId: string): Promise<void> {
+    if (slot.stopping) return
+    await slotRequest(slot, 'promptPolishCancel', { polishId }, { timeoutMs: 5_000 }).catch(() => undefined)
   }
 
   respondExtensionUI(response: {

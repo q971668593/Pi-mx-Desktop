@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { ArrowRight, ChevronRight, Plus, Trash2 } from '@renderer/components/icons'
+import { ArrowRight, ChevronRight, Plus, Sparkles, Trash2 } from '@renderer/components/icons'
 import { Switch } from '@renderer/components/ui/switch'
 import { useTranslation } from 'react-i18next'
 import { inputCls as settingsInputCls, selectCls } from '@renderer/features/settings/settings-controls'
 import { cn } from '@renderer/lib/utils'
 import type { PiModelsProviderConfig } from '@shared/ipc-contract'
+import type { UpstreamCatalogModel } from '@shared/models-dev-catalog-core'
 import { ModelAdvancedFields } from './model-advanced-fields'
 import { getIn, parseNumberInput, setIn } from './model-advanced'
 
@@ -100,12 +101,17 @@ const price = (n: unknown) => (typeof n === 'number' ? `$${Number(n.toFixed(4))}
 export function ModelEntryEditor({
   model,
   expanded,
+  matchedSpec,
+  onApplySpec,
   onToggleExpand,
   onChange,
   onRemove,
 }: {
   model: LocalModelEntry
   expanded: boolean
+  /** models.dev 目录匹配到的上游规格（有则可一键同步） */
+  matchedSpec?: UpstreamCatalogModel | null
+  onApplySpec?: () => void
   onToggleExpand: () => void
   onChange: (patch: Partial<LocalModelEntry>) => void
   onRemove: () => void
@@ -176,6 +182,17 @@ export function ModelEntryEditor({
           {model.name && model.name !== model.id ? <span className="hidden truncate text-[12px] text-foreground-secondary md:inline">{model.name}</span> : null}
           <span className="ml-auto hidden shrink-0 text-[11.5px] tabular-nums text-foreground-secondary sm:inline">{summary.join(' · ')}</span>
         </button>
+        {matchedSpec && onApplySpec ? (
+          <button
+            type="button"
+            className="chrome-icon-btn rounded-md p-1.5 text-foreground-secondary hover:bg-primary/10 hover:text-primary"
+            onClick={onApplySpec}
+            title={t('models.syncSpecTooltip', { name: matchedSpec.name })}
+            aria-label={t('models.syncSpecTooltip', { name: matchedSpec.name })}
+          >
+            <Sparkles className="h-3 w-3" strokeWidth={2} />
+          </button>
+        ) : null}
         <button
           type="button"
           className="chrome-icon-btn rounded-md p-1.5 text-foreground-secondary hover:bg-destructive/10 hover:text-destructive"
@@ -189,7 +206,22 @@ export function ModelEntryEditor({
       <div className="settings-expand-grid" data-open={expanded}>
         <div className="settings-expand-inner">
           <div className="settings-model-entry-panel space-y-5 border-t px-4 py-4">
-            <Group title={t('models.groupBasics')}>
+            <Group
+              title={t('models.groupBasics')}
+              hint={undefined}
+            >
+              {matchedSpec && onApplySpec ? (
+                <div className="flex justify-end sm:col-span-2">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/5 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/10"
+                    onClick={onApplySpec}
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>{t('models.applyUpstreamSpec', { name: matchedSpec.name })}</span>
+                  </button>
+                </div>
+              ) : null}
               <Field label={t('models.modelIdApi')}>
                 <input className={cn(fieldCls, 'font-mono')} value={model.id} readOnly />
               </Field>

@@ -130,7 +130,11 @@ export async function locateWorkspaceFile(
     }
   }
   if (!options.preferSuffix || !root) return null
-  if (isAbsolute(raw) || /^[a-zA-Z]:[\\/]/.test(raw)) return null
+  if (/^[a-zA-Z]:[\\/]/.test(raw) || raw.startsWith('\\\\')) return null
+  // 历史会话里可能有被旧版提取器截出的残缺引用（`/AI产物/数据/x.jpg`，丢了 `.文档` 前缀）：
+  // 这种 POSIX 风格的「绝对路径」在 Windows 上解析到盘根必然不存在，剥掉开头的斜杠按尾巴再找一次。
+  let stripped = raw
+  if (/^\/+/.test(stripped) && !stripped.startsWith('\\\\')) stripped = stripped.replace(/^\/+/, '')
 
   // 1) fd 索引：一次遍历、按文件名取候选，再按尾巴消歧
   try {
@@ -140,7 +144,7 @@ export async function locateWorkspaceFile(
       const sameName = index
         .filter((entry) => !entry.isDirectory && entry.name.toLowerCase() === base)
         .map((entry) => (toSlashes(entry.path).startsWith(toSlashes(root)) ? entry.path : join(root, entry.path)))
-      const picked = pickLocatedFile(raw, sameName)
+      const picked = pickLocatedFile(stripped, sameName)
       if (picked) return picked
     }
   } catch {
@@ -148,6 +152,6 @@ export async function locateWorkspaceFile(
   }
 
   // 2) 有界遍历兜底（没有 fd 的机器也能用）
-  const found = await bfsLocate(root, raw)
-  return pickLocatedFile(raw, found)
+  const found = await bfsLocate(root, stripped)
+  return pickLocatedFile(stripped, found)
 }

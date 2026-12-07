@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { ipcClient } from '@renderer/lib/ipc-client'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { executeSlashCommand, isExecutableBuiltin } from './slash-exec'
+import { parseShellInput, runShellCommand } from './shell-exec'
 import { renderRichFromSegments, serializeRichInput, type AttachmentMeta, type Segment, type StagedImage } from './attachments'
 import { segmentsToPromptPayload } from './attachment-text'
 import { routeDesktopSlashBeforeSend } from '@renderer/lib/slash-desktop-router'
@@ -15,6 +16,8 @@ import { getSessionNavigationToken, isSessionNavigationCurrent } from '@renderer
 import { sessionFilesEqual } from '@renderer/lib/session-file-key'
 import { applyTitleFromLatestMessage } from '@renderer/lib/session-title-follow'
 import { afterPromptSent } from '@renderer/lib/after-prompt-sent'
+import { waitForPendingSessionConfig } from '@renderer/lib/session-config-barrier'
+import { getDisplayMetaGeneration } from '@renderer/lib/session-display-meta'
 import { composerTurnActive } from '@renderer/lib/session-worker-sync'
 import { hideAllDelayedTooltips } from './delayed-tooltip'
 import { captureLessonFromUserText } from '@renderer/lib/feedback-lessons'
@@ -110,6 +113,15 @@ export function useComposerSend(opts: {
           await executeSlashCommand(trimmed, { refreshCommands })
           return
         }
+        // `!cmd` / `!!cmd` shell 命令：不发给模型，直接在当前会话执行并落时间线卡片。
+        if (allAtts.length === 0) {
+          const shellInput = parseShellInput(trimmed)
+          if (shellInput) {
+            clearEditor()
+            void runShellCommand(shellInput)
+            return
+          }
+        }
         if (trimmed.startsWith('/')) {
           const routed = await routeDesktopSlashBeforeSend(trimmed)
           if (routed.handled) {
@@ -152,16 +164,18 @@ export function useComposerSend(opts: {
           capabilities,
         })
         let promptAccepted = false
-        const sendPrompt = async () => {
-          const bind = await ipcClient.invoke('prompt.send', promptPayload())
+        const sendPrompt = async (channel: 'prompt.send' | 'prompt.steer' | 'prompt.followUp' = 'prompt.send') => {
+          await waitForPendingSessionConfig(sessionFile)
+          const expectedGeneration = getDisplayMetaGeneration()
+          const bind = await ipcClient.invoke(channel, promptPayload())
           promptAccepted = true
-          return bind
+          return { bind, expectedGeneration }
         }
         const pendMsg = trimmed
         try {
-          const updateSentView = async (bind: Parameters<typeof afterPromptSent>[0]) => {
+          const updateSentView = async ({ bind, expectedGeneration }: Awaited<ReturnType<typeof sendPrompt>>) => {
             if (sessionFilesEqual(useUIStore.getState().historySessionFile, sessionFile)) {
-              await afterPromptSent(bind)
+              await afterPromptSent(bind, { sessionFile, expectedGeneration })
             }
             // 对话名跟随最新消息：只对已有会话生效，不打扰新建会话的首条命名。
             if (hadSessionFile) {
@@ -228,15 +242,11 @@ export function useComposerSend(opts: {
           }
           if (running) {
             const queue = queueOpts?.queue ?? 'steer'
-            if (queue === 'steer') {
-              const bind = await ipcClient.invoke('prompt.steer', promptPayload())
-              promptAccepted = true
-              await updateSentView(bind)
-            } else {
-              const bind = await ipcClient.invoke('prompt.followUp', promptPayload())
-              promptAccepted = true
-              await updateSentView(bind)
+            const bind = await sendPrompt(queue === 'steer' ? 'prompt.steer' : 'prompt.followUp')
+            if (ownsSourceView()) {
+              toast.success(t(queue === 'steer' ? 'composer:toast.steerAccepted' : 'composer:toast.followUpAccepted'))
             }
+            await updateSentView(bind)
             return
           }
           if (ownsSourceView()) {

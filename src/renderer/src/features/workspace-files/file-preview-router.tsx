@@ -12,6 +12,7 @@ import { PREVIEW_MD_MAX_CHARS, PREVIEW_MD_MAX_LINES, PREVIEW_READ_MAX_BYTES } fr
 import { FileSourcePreview } from './file-source-preview'
 import { FileTextEditor } from './file-text-editor'
 import { FileImagePreview } from './file-image-preview'
+import { FileOfficePreview } from './file-office-preview'
 import { FilePreviewFind } from './file-preview-find'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { getAttachmentKind } from '@renderer/features/composer/attachments'
@@ -149,6 +150,7 @@ export function FilePreviewRouter({
   const dirtyRef = useRef(false)
   const editingRef = useRef(false)
   const mode = relativePath ? resolveFilePreviewMode(relativePath) : null
+  const officeMode = mode === 'pdf' || mode === 'docx' ? mode : null
   const absPath = relativePath ? joinWorkspacePath(workspaceRoot, relativePath) : ''
   const maxBytes = mode === 'html' || sourceLocation || fullReadPath === absPath ? WORKSPACE_TEXT_MAX_BYTES : PREVIEW_READ_MAX_BYTES
   const htmlDocument = useMemo(() => content == null ? '' :
@@ -174,7 +176,7 @@ export function FilePreviewRouter({
   }, [onExitExpandedPreview])
 
   useEffect(() => {
-    if (editing) return
+    if (editing || officeMode) return
     const onKey = (event: KeyboardEvent) => {
       if (useUIStore.getState().activePanel !== 'files' || !(event.ctrlKey || event.metaKey)) return
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]') && !previewRef.current?.contains(event.target)) return
@@ -198,7 +200,7 @@ export function FilePreviewRouter({
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [editing])
+  }, [editing, officeMode])
 
   useEffect(() => {
     let cancelled = false
@@ -210,7 +212,7 @@ export function FilePreviewRouter({
     setLoadError(null)
     setTruncated(false)
     setImageUrl(null)
-    if (!relativePath || !mode || mode === 'pdf' || mode === 'binary' || mode === 'sheet') {
+    if (!relativePath || !mode || officeMode || mode === 'binary' || mode === 'sheet') {
       setLoading(false)
       return
     }
@@ -250,7 +252,7 @@ export function FilePreviewRouter({
     }
     void load()
     return () => { cancelled = true }
-  }, [absPath, workspaceRoot, relativePath, mode, readText, maxBytes, refreshKey, localRefresh])
+  }, [absPath, workspaceRoot, relativePath, mode, officeMode, readText, maxBytes, refreshKey, localRefresh])
 
   const conflict = saveConflict?.path === absPath ? saveConflict : null
   const save = async (reviewedRevision?: string) => {
@@ -307,7 +309,7 @@ export function FilePreviewRouter({
   }
   // VS Code 式实时更新：AI 在后台改了磁盘文件，正在查看时自动跟进（有未保存草稿时不覆盖）。
   useEffect(() => {
-    if (!relativePath || !mode || mode === 'pdf' || mode === 'binary' || mode === 'sheet' || mode === 'image') return
+    if (!relativePath || !mode || officeMode || mode === 'binary' || mode === 'sheet' || mode === 'image') return
     if (gitDiff) return
     let cancelled = false
     const poll = async () => {
@@ -333,7 +335,7 @@ export function FilePreviewRouter({
       void poll()
     }, 4000)
     return () => { cancelled = true; window.removeEventListener('focus', onFocus); window.clearInterval(timer) }
-  }, [absPath, workspaceRoot, relativePath, mode, maxBytes, gitDiff, readText])
+  }, [absPath, workspaceRoot, relativePath, mode, officeMode, maxBytes, gitDiff, readText])
   const wrap = (node: ReactNode) => (
     <div ref={previewRef} className={cn('flex min-h-0 min-w-0 flex-col', fill && 'flex-1')}>
       {gitDiff ? (
@@ -343,7 +345,7 @@ export function FilePreviewRouter({
           <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] text-foreground-secondary">{t(gitDiff.staged ? 'preview.gitDiff.staged' : 'preview.gitDiff.unstaged')}</span>
         </div>
       ) : null}
-      {finding && !editing ? <FilePreviewFind container={previewRef} frame={frameRef} revision={`${loading}:${content ?? ''}`} onClose={() => setFinding(false)} /> : null}
+      {finding && !editing && !officeMode ? <FilePreviewFind container={previewRef} frame={frameRef} revision={`${loading}:${content ?? ''}`} onClose={() => setFinding(false)} /> : null}
       {truncated && !loading && (
         <div role="status" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/40 px-3 py-2 text-[11px] text-foreground-secondary">
           <span>{t(maxBytes < WORKSPACE_TEXT_MAX_BYTES ? 'preview.truncated' : 'preview.previewLimit')}</span>
@@ -382,13 +384,14 @@ export function FilePreviewRouter({
 
   if (!relativePath) return wrap(<p className="px-3 py-8 text-center text-[12px] text-foreground-secondary/80">{t('preview.pickFile')}</p>)
   if (gitDiff && gitPreviewView === 'diff') return wrap(<GitDiffPreview patch={gitDiff.patch} emptyLabel={t('preview.gitDiff.empty')} />)
+  if (officeMode) return wrap(<FileOfficePreview key={JSON.stringify([workspaceRoot, relativePath, refreshKey])} workspaceRoot={workspaceRoot} relativePath={relativePath} mode={officeMode} onOpenExternal={openExternal} />)
   if (loading) return wrap(<p className="px-3 py-6 text-[12px] text-foreground-secondary/80">{t('preview.loading')}</p>)
   if (loadError) {
     const key = loadError === 'too_large' ? 'tooLarge' : loadError === 'binary' ? 'binary' : loadError === 'not_found' ? 'deleted' : 'error'
     return wrap(<div className="space-y-2 px-3 py-6 text-[12px] text-foreground-secondary"><p>{t(`preview.${key}`)}</p><button type="button" className="font-medium text-text-action hover:underline" onClick={openExternal}>{t('preview.openInSystem')}</button></div>)
   }
   if (mode === 'image') return wrap(imageUrl ? <FileImagePreview src={imageUrl} name={relativePath} /> : null)
-  if (mode === 'pdf' || mode === 'binary' || mode === 'sheet') return wrap(<div className="space-y-2 px-3 py-6 text-[12px] text-foreground-secondary"><p>{t(mode === 'pdf' ? 'preview.pdf' : 'preview.binary')}</p><button type="button" className="font-medium text-text-action hover:underline" onClick={openExternal}>{t('preview.openInSystem')}</button></div>)
+  if (mode === 'binary' || mode === 'sheet') return wrap(<div className="space-y-2 px-3 py-6 text-[12px] text-foreground-secondary"><p>{t('preview.binary')}</p><button type="button" className="font-medium text-text-action hover:underline" onClick={openExternal}>{t('preview.openInSystem')}</button></div>)
   if (content == null) return wrap(null)
   const conflictPreview = conflict && (
     <div role="alert" className="shrink-0 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">

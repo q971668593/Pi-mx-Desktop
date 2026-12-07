@@ -284,7 +284,7 @@ export function CommandPalette({
         id: 'settings-models',
         label: t('common:commandPalette.settingsSection', { section: t('settings:nav.models') }),
         icon: Boxes,
-        keywords: 'settings models oauth api key voice routing 模型 供应商 语音 编排',
+        keywords: 'settings models oauth api key routing 模型 供应商 编排',
         run: () => {
           openSettingsPage({ page: 'models' })
           onClose()
@@ -542,6 +542,7 @@ export function ShortcutsHelpSheet({
     { keys: formatShortcut(bindings.commandPalette), label: t('common:shortcuts.commandPalette') },
     { keys: formatShortcut(bindings.shortcuts), label: t('common:shortcuts.thisSheet') },
     { keys: formatShortcut(bindings.completionNotification), label: t('common:shortcuts.completionNotification') },
+    { keys: formatShortcut(bindings.promptPolish), label: t('common:shortcuts.promptPolish') },
     { keys: 'Esc Esc', label: t('common:shortcuts.sessionTree') },
     { keys: 'Alt ↑', label: t('common:shortcuts.restoreQueue') },
     { keys: 'Ctrl/⌘ ↵', label: t('common:shortcuts.flushQueue') },

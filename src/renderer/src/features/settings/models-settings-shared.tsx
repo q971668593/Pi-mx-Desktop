@@ -1,6 +1,11 @@
 import i18n from '@renderer/lib/i18n'
 import { cn } from '@renderer/lib/utils'
 import type { PiModelsConfigPayload } from '@shared/ipc-contract'
+import {
+  buildModelEntryFromUpstream,
+  resolveUpstreamModelSpec,
+  type UpstreamCatalogSnapshot,
+} from '@shared/models-dev-catalog-core'
 import type { ProviderPreset } from '@renderer/features/settings/model-provider-presets'
 import type { LocalModelEntry } from '@renderer/features/settings/model-entry-editor'
 
@@ -58,7 +63,24 @@ export function ProviderAvatar({ preset, label }: { preset?: ProviderPreset; lab
  * over this guess (see `mergeModelWithRetained`), and the per-model thinking binding pins
  * the level the session actually uses.
  */
-export function defaultModelEntry(id: string): LocalModelEntry {
+/**
+ * 新增模型的默认条目：命中 models.dev 上游目录时直接带齐名称/上下文/输出上限/定价/思考档位；
+ * 未命中（离线或未知模型）退回原有的启发式猜测——宁可多猜 reasoning，漏猜的代价更高
+ * （SDK 会把它当非思考模型，所有档位钳到 off）。
+ */
+export function defaultModelEntry(
+  id: string,
+  opts?: {
+    catalog?: UpstreamCatalogSnapshot | null
+    providerId?: string
+    baseUrl?: string
+  },
+): LocalModelEntry {
+  const spec = resolveUpstreamModelSpec(opts?.catalog, id, {
+    providerId: opts?.providerId,
+    baseUrl: opts?.baseUrl,
+  })
+  if (spec) return buildModelEntryFromUpstream(id, spec)
   const name = id.split('/').pop() || id
   const guessReasoning = /(o\d|gpt-5|gpt-6|claude-(opus|sonnet)|deepseek|reasoner|\br1\b|qwq|glm|minimax|gpt-oss)/i.test(name)
   const guessVision = /(vision|gpt-4o|gpt-5|gpt-6|gemini|claude-3|image)/i.test(name)
@@ -69,4 +91,22 @@ export function defaultModelEntry(id: string): LocalModelEntry {
     input: guessVision ? ['text', 'image'] : ['text'],
     ...(guessReasoning ? { thinkingLevelMap: { xhigh: 'xhigh', max: 'max' } } : {}),
   }
+}
+
+/** 上下文窗口紧凑格式化：128000 → 128K，1000000 → 1M */
+export function formatContextK(n: number | undefined): string {
+  if (!n || !Number.isFinite(n)) return ''
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+  if (n >= 1000) return `${Math.round(n / 1000)}K`
+  return String(n)
+}
+
+/** 每百万 token 价格紧凑展示：`$0.15/$0.60`（输入/输出） */
+export function formatShortPrice(cost?: { input?: number; output?: number }): string {
+  if (!cost) return ''
+  const hasIn = typeof cost.input === 'number'
+  const hasOut = typeof cost.output === 'number'
+  if (!hasIn && !hasOut) return ''
+  const fmt = (v?: number) => (typeof v === 'number' ? `$${Number(v.toFixed(3))}` : '—')
+  return `${fmt(cost.input)}/${fmt(cost.output)}`
 }

@@ -32,6 +32,7 @@
     "revealInExplorer": "在资源管理器中显示",
     "revealFailed": "无法打开路径",
     "noSessions": "无会话",
+    "showMoreSessions": "显示更早的对话（还有 {{count}} 条）",
     "timeNow": "刚刚",
     "timeMinutes": "{{count}} 分钟",
     "timeHours": "{{count}} 小时",
@@ -146,7 +147,8 @@
   },
   "attention": {
     "needsYou": "等你",
-    "done": "刚做完"
+    "done": "刚做完",
+    "waiting": "有 {{count}} 个子代理还在运行"
   },
   "composer": {
     "placeholder": "消息或 / 命令",
@@ -174,7 +176,9 @@
     "browserDesc": "内置浏览器（实验）",
     "unregistered": "未注册面板: {{id}}",
     "team": "工作团队",
-    "teamDesc": "五角色协作看板：任务泳道拖拽改状态、一键派发后台开工"
+    "teamDesc": "五角色协作看板：任务泳道拖拽改状态、一键派发后台开工",
+    "canvas": "画布",
+    "canvasDesc": "AI 画布：沙盒预览、图表、Markdown、委派树、设备画面与空间画板"
   },
   "settings": {
     "title": "设置",
@@ -416,7 +420,10 @@
     "speedHistory": "近期平均",
     "speedHistoryHint": "最近几次运行的真实出字速度平均值（本次运行没有拿到 token 用量时用它估算）。",
     "speedUnknown": "出字速度",
-    "speedUnknownHint": "还没有可用的速度数据；完成一次运行后就会显示。"
+    "speedUnknownHint": "还没有可用的速度数据；完成一次运行后就会显示。",
+    "waiting": "{{count}} 等待",
+    "waitingShort": "等待子代理",
+    "delegates": "子代理"
   },
   "sessionReload": {
     "success": "已刷新会话数据",
@@ -708,5 +715,69 @@
     "loadLog": "查看记录",
     "tags": "标签",
     "remotes": "远程仓库"
+  },
+  "pluginsHub": {
+    "github": {
+      "section": "本机账号",
+      "refresh": "重新检测",
+      "checking": "正在检测 GitHub 登录…",
+      "failed": "检测失败，点右上角重试。",
+      "signedIn": "GitHub CLI 已登录 {{login}}（{{host}}）",
+      "tokenInvalid": "GitHub CLI 记着 {{login}}，但登录已失效。在终端运行 gh auth login 重新登录。",
+      "signedOut": "GitHub CLI 未登录。在终端运行 gh auth login 登录。",
+      "ghMissing": "没装 GitHub CLI（gh）。推送代码不受影响；想让 AI 查看 PR 和 Issue，可安装 gh 后运行 gh auth login。",
+      "tokenKeyring": "令牌存在系统钥匙串",
+      "tokenFile": "令牌存在 gh 配置文件",
+      "tokenEnv": "令牌来自环境变量 {{name}}",
+      "scopes": "权限：{{scopes}}",
+      "author": "提交作者：{{name}}{{email}}",
+      "authorMissing": "没设置提交作者。在终端运行 git config --global user.name 和 user.email 设置。",
+      "push": "推送 / 拉取登录：{{helper}}",
+      "helperManager": "Git 凭据管理器（存在 Windows 凭据管理器里）",
+      "helperStore": "明文文件 ~/.git-credentials",
+      "helperCache": "内存缓存，过一会儿要重新输入",
+      "helperKeychain": "macOS 钥匙串",
+      "helperNone": "没设置，推送时可能每次都要输入账号",
+      "gitMissing": "没找到 Git。",
+      "note": "AI 运行 git、gh 命令时，直接用这台电脑上的这些登录；pi 自己不保存 GitHub 账号。"
+    },
+    "title": "插件",
+    "searchPlaceholder": "搜索",
+    "filterAll": "全部",
+    "filterMcp": "连接器",
+    "filterSkills": "Skills",
+    "filterExtensions": "扩展",
+    "add": "添加",
+    "addMcp": "添加 MCP 连接器",
+    "manageSkills": "管理 Skills 目录",
+    "manageExtensions": "扩展与包管理",
+    "manageAdapters": "桌面适配管理",
+    "yourPlugins": "您的插件",
+    "curatedSection": "推荐适配",
+    "showAll": "显示全部",
+    "showLess": "收起",
+    "badgeBuiltIn": "内置",
+    "badgeMcp": "连接器",
+    "badgeSkill": "Skill",
+    "badgeExtension": "扩展",
+    "badgeAdapted": "已适配",
+    "localMcpServer": "本地 MCP 服务器",
+    "remoteMcpServer": "远程 MCP 连接器",
+    "configure": "配置",
+    "install": "安装",
+    "installed": "已安装",
+    "emptyInstalled": "暂无已启用的插件或技能",
+    "emptyMatch": "没有找到匹配的插件",
+    "npmSection": "npm 上的 pi 包",
+    "npmSectionHint": "和 pi.dev/packages 同一来源，装到所有项目",
+    "npmSearching": "正在 npm 上搜索…",
+    "npmEmpty": "npm 上也没找到相关的 pi 包",
+    "showAllCount": "显示全部 {{count}} 个"
+  },
+  "recovery": {
+    "resumedToast": "检测到进程中断，已自动恢复现场并继续执行",
+    "giveupFallback": "这个会话多次自动恢复失败，已暂停自动重试。手动发一条消息即可继续，对话记录完整保留。",
+    "resumeFailedFallback": "自动恢复没有完成，对话记录完整保留——手动发一条消息即可继续。",
+    "bootOrphanHint": "上次退出时「{{file}}」有未完成的任务，打开该会话会自动继续"
   }
 }

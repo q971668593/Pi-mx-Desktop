@@ -2,13 +2,17 @@ import type { SkeletonKind } from './types'
 
 const KIND_BY_COMPONENT: Record<string, SkeletonKind> = {
   chart: 'chart',
+  'function-plot': 'chart',
   'stat-grid': 'cards',
   'card-grid': 'cards',
+  'image-gallery': 'cards',
   'data-table': 'rows',
   gantt: 'rows',
   diff: 'rows',
   quiz: 'block',
   'decision-tree': 'block',
+  // Live 面板（panel/含 state 的块）流式期间按整列占位
+  panel: 'block',
 }
 
 export function skeletonKindFor(component: string | null): SkeletonKind {

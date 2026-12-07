@@ -75,6 +75,7 @@ function makeSlot(file: string | null, handler: Handler, poolKey = file ? key(fi
     initPromise: null,
     agentTurnActive: false,
     lastIdleAt: Date.now(),
+    lastWorkerEventAt: Date.now(),
     lastForegroundAt: Date.now(),
     sdkFallback: false,
     autoRestartEnabled: true,
@@ -198,9 +199,8 @@ describe('run ledger survives a crashed worker', () => {
     const first = makeSlot('/sessions/a.jsonl', normalReply)
     const second = makeSlot('/sessions/b.jsonl', normalReply)
     const { manager } = setup(first, second)
-    const request = vi.spyOn(manager as never, 'requestOnSlot' as never)
-      .mockRejectedValueOnce(new Error('slot failed') as never)
-      .mockResolvedValueOnce({} as never)
+    const request: any = vi.spyOn(manager as never as object, 'requestOnSlot' as never);
+    request.mockRejectedValueOnce(new Error('slot failed')).mockResolvedValueOnce({})
     await expect(manager.reloadModels()).rejects.toThrow('slot failed')
     expect(request).toHaveBeenCalledTimes(2)
   })

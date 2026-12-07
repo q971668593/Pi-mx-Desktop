@@ -10,6 +10,8 @@ export type FieldType = 'text' | 'secret' | 'select' | 'number' | 'boolean'
 export interface AdapterI18nLocale {
   displayName?: string
   description?: string
+  /** 安装后生效前的准备说明（登录、API key、初始化命令）。 */
+  setup?: string
   note?: string
   fieldLabels?: Record<string, string>
   fieldDescriptions?: Record<string, string>
@@ -169,6 +171,64 @@ export interface AdapterMatch {
   commands?: string[]
 }
 
+export interface AdapterInstallDef {
+  /** Pi 包安装描述（`npm:<pkg>` 或 `git:<repo>`）。 */
+  source: string
+  /** 可选的包主页或仓库链接。 */
+  homepage?: string
+}
+
+// 上游 v0.8.2 statusBar 声明式协议的类型定义（宿主渲染集成属另一任务，此处仅保证 JSON 类型可用）
+export type StatusBarProtocol = 'background-jobs-v1' | 'status-pill-v1'
+
+export interface AdapterStatusBarClickAction {
+  type: 'none' | 'slash' | 'open-panel' | 'config-page'
+  command?: string
+  panel?: string
+}
+
+export interface AdapterStatusBarLogFileRule {
+  /** 精确父目录名（单路径段，无斜杠或 '..'）。 */
+  dirName: string
+  /** dirName 内允许的日志文件名正则。 */
+  filePattern: string
+}
+
+export interface AdapterStatusBarDef {
+  protocol: StatusBarProtocol
+  /** ctx.ui.setStatus(key, text) 键名声明。 */
+  statusKeys?: string[]
+  /** toolResult.details 供 background-jobs-v1 使用的工具名。 */
+  tools?: string[]
+  /** 表示后台任务结束的 custom_message customType。 */
+  exitMessageTypes?: string[]
+  actions?: {
+    inspectTool?: string
+    killTool?: string
+  }
+  logFile?: AdapterStatusBarLogFileRule
+  fields?: Partial<
+    Record<
+      | 'id'
+      | 'command'
+      | 'cwd'
+      | 'status'
+      | 'exitCode'
+      | 'createdAt'
+      | 'updatedAt'
+      | 'outputPath'
+      | 'lineCount'
+      | 'tail'
+      | 'timeoutSeconds'
+      | 'error',
+      string
+    >
+  >
+  icon?: string
+  title?: string
+  clickAction?: AdapterStatusBarClickAction
+}
+
 export interface AdapterJson {
   $schema?: string
   schemaVersion?: 1
@@ -176,6 +236,8 @@ export interface AdapterJson {
   id: string
   displayName?: string
   description?: string
+  /** 安装卡片上展示：插件生效前用户需要做什么（上游 v0.8.2 移植字段）。 */
+  setup?: string
   match: AdapterMatch
   tier: AdapterTier
   config?: AdapterConfig
@@ -186,6 +248,10 @@ export interface AdapterJson {
   slashPanels?: Record<string, string>
   widget?: AdapterWidgetDef
   sidePanel?: AdapterSidePanel
+  /** 验证过的 Pi CLI 安装源（`pi install <source>`）；缺省的适配器不出现在一键安装里。 */
+  install?: AdapterInstallDef
+  /** 状态栏槽位声明（上游 statusBar 协议；宿主集成见交付报告）。 */
+  statusBar?: AdapterStatusBarDef
   /** 不依赖 npm 安装即可生效（如 trellis 靠项目 .trellis/ 目录） */
   alwaysVisible?: boolean
   i18n?: Record<string, AdapterI18nLocale>
@@ -210,6 +276,7 @@ export interface AdapterCatalog {
 export interface ResolvedAdapterText {
   displayName?: string
   description?: string
+  setup?: string
   note?: string
   sections: Array<{ title?: string; fields: ConfigField[] }>
   actions: Array<{ id: string; label?: string }>
@@ -222,6 +289,7 @@ export function resolveAdapterText(a: AdapterJson, language: string): ResolvedAd
   return {
     displayName: loc.displayName ?? a.displayName,
     description: loc.description ?? a.description,
+    setup: loc.setup ?? a.setup,
     note: a.config?.i18n?.[language]?.note ?? a.config?.i18n?.[lang]?.note ?? loc.note ?? a.config?.note,
     sections: (a.config?.sections ?? []).map((s) => ({
       title: s.i18n?.[language]?.title ?? s.i18n?.[lang]?.title ?? s.title,

@@ -91,6 +91,7 @@ vi.mock('@renderer/features/settings/pi-settings-panel', () => ({ PiSettingsPane
 vi.mock('@renderer/features/settings/appearance-theme-editor', () => ({ AppearanceThemeEditor: () => null }))
 vi.mock('@renderer/features/settings/appearance-background', () => ({ AppearanceBackground: () => null }))
 vi.mock('@renderer/features/settings/runtime-settings-panel', () => ({ RuntimeSettingsPanel: () => null }))
+vi.mock('@renderer/features/settings/prompt-polish-settings-section', () => ({ PromptPolishSettingsSection: () => null }))
 
 function deferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void
@@ -191,7 +192,9 @@ describe('GeneralSettings manual update feedback', () => {
 
     clickCheckUpdate()
 
-    await waitFor(() => expect(mocks.showAppUpdateDialog).toHaveBeenCalledWith(update))
+    await waitFor(() =>
+      expect(mocks.showAppUpdateDialog).toHaveBeenCalledWith(update, { autoStart: true }),
+    )
     expect(mocks.translate).toHaveBeenCalledWith('settings:general.updateHasNew', {
       version: '0.5.7',
       current: '0.5.6',

@@ -30,6 +30,7 @@ function slot(poolKey: string, cwd: string): WorkerSlot {
     initPromise: null,
     agentTurnActive: false,
     lastIdleAt: 0,
+    lastWorkerEventAt: Date.now(),
     lastForegroundAt: 0,
     sdkFallback: false,
     autoRestartEnabled: true,

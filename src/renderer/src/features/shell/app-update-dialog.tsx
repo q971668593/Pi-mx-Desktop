@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { AppUpdateAvailableInfo, AppUpdateDownloadProgress } from '@shared/app-update'
@@ -21,14 +21,18 @@ export function AppUpdateDialog({
   info,
   onDismiss,
   onIgnore,
+  autoStart = false,
 }: {
   info: AppUpdateAvailableInfo
   onDismiss: () => void
   onIgnore?: () => void
+  /** Manual "check for updates" hit: download + launch the installer without a second click. */
+  autoStart?: boolean
 }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<AppUpdateDownloadProgress | null>(null)
+  const autoStartedRef = useRef(false)
 
   const notes = useMemo(() => {
     const plain = plainReleaseNotes(info.releaseNotes)
@@ -64,6 +68,7 @@ export function AppUpdateDialog({
       return
     }
     setBusy(true)
+    autoStartedRef.current = true
     setProgress({
       phase: 'downloading',
       receivedBytes: 0,
@@ -86,6 +91,14 @@ export function AppUpdateDialog({
       })
     }
   }
+
+  // autoStart: user explicitly asked for the update in Settings — skip the extra click.
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current || !info.downloadUrl) return
+    autoStartedRef.current = true
+    void startUpdate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, info.downloadUrl])
 
   const progressLabel = (() => {
     if (!progress) return null

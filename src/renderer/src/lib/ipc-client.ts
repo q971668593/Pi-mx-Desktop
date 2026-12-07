@@ -2,6 +2,7 @@ import type { AppEvent } from '@shared/app-events'
 import type { AppUpdateAvailableInfo, AppUpdateDownloadProgress } from '@shared/app-update'
 import type { WorkerExitInfo } from '@renderer/lib/worker-exit-runtime'
 import type { BrowserEvent } from '@shared/browser-types'
+import type { PromptPolishStreamEvent } from '@shared/prompt-polish-types'
 
 declare global {
   interface Window {
@@ -13,6 +14,7 @@ declare global {
       getPathForFile: (file: File) => string
       onEvent: (callback: (event: AppEvent) => void) => () => void
       onWorkerExit: (callback: (info: WorkerExitInfo) => void) => () => void
+      onSessionRecovery?: (callback: (notice: SessionRecoveryNotice) => void) => () => void
       onAutoOpened: (callback: (info: { workspaceId: string }) => void) => () => void
       onExtensionUIRequest: (callback: (request: unknown) => void) => () => void
       onExtensionUIDismiss: (callback: (payload: { type: string; id?: string; reason?: string }) => void) => () => void
@@ -21,6 +23,7 @@ declare global {
       onGitWorkspaceChanged: (callback: (payload: { cwd: string }) => void) => () => void
       onModelCatalogChanged?: (callback: () => void) => () => void
       onBrowserEvent?: (callback: (event: BrowserEvent) => void) => () => void
+      onPromptPolishEvent?: (callback: (event: PromptPolishStreamEvent) => void) => () => void
       onCloseRequested?: (callback: (info: { isStreaming: boolean; terminals?: number }) => void) => () => void
       onNotificationOpenSession?: (
         callback: (payload: {
@@ -63,6 +66,11 @@ export function onAppEvent(callback: (event: AppEvent) => void): () => void {
   return window.piDesktop.onEvent(callback)
 }
 
+export function onPromptPolishEvent(callback: (event: PromptPolishStreamEvent) => void): () => void {
+  if (!window.piDesktop?.onPromptPolishEvent) return () => {}
+  return window.piDesktop.onPromptPolishEvent(callback)
+}
+
 export function onBrowserEvent(callback: (event: BrowserEvent) => void): () => void {
   if (!window.piDesktop?.onBrowserEvent) return () => {}
   return window.piDesktop.onBrowserEvent(callback)
@@ -71,6 +79,19 @@ export function onBrowserEvent(callback: (event: BrowserEvent) => void): () => v
 export function onWorkerExit(callback: (info: WorkerExitInfo) => void): () => void {
   if (!window.piDesktop) return () => {}
   return window.piDesktop.onWorkerExit(callback)
+}
+
+export interface SessionRecoveryNotice {
+  sessionFile: string
+  phase: 'started' | 'respawned' | 'resume-triggered' | 'resume-failed' | 'giveup' | 'respawn-idle'
+  reason?: string
+  diagnosis?: string
+  delayMs?: number
+}
+
+export function onSessionRecovery(callback: (notice: SessionRecoveryNotice) => void): () => void {
+  if (!window.piDesktop?.onSessionRecovery) return () => {}
+  return window.piDesktop.onSessionRecovery(callback)
 }
 
 export function onAutoOpened(callback: (info: { workspaceId: string }) => void): () => void {

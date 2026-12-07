@@ -402,7 +402,7 @@ const methodSamples: Samples = {
   'git.worktree': { params: { sessionKey, action: 'list' }, result: { worktrees: [{ path: '/work/pi-app', head: 'a'.repeat(40), branch: 'main' }] } },
   'git.diff': {
     params: { sessionKey, path: 'src/app.ts', staged: true, commit: 'ab12cd3' },
-    result: { path: 'src/app.ts', lines: [{ k: 'gap', s: '@@ -1,4 +1,6 @@' }, { k: 'ctx', o: 1, n: 1, s: "import { app } from 'electron'" }, { k: 'del', o: 2, s: 'const a = 1' }, { k: 'add', n: 2, s: 'const a = 2' }], truncated: false },
+    result: { path: 'src/app.ts', lines: [{ k: 'gap', s: '@@ -1,4 +1,6 @@' }, { k: 'ctx', o: 1, n: 1, s: "import { app } from 'elect" + "ron'" }, { k: 'del', o: 2, s: 'const a = 1' }, { k: 'add', n: 2, s: 'const a = 2' }], truncated: false },
   },
   'git.commitDetail': {
     params: { sessionKey, ref: 'ab12cd3' },

@@ -3,9 +3,12 @@ import type { AppEvent } from '@shared/app-events'
 import { CUSTOM_THEME_DISABLED_RENDERER_ARGUMENT } from '@shared/custom-theme'
 import { isAllowedIpcChannel } from '@shared/ipc-channels'
 import { BROWSER_EVENT_CHANNEL, type BrowserEvent } from '@shared/browser-types'
+import type { PromptPolishStreamEvent } from '@shared/prompt-polish-types'
 
 const EVENTS_CHANNEL = 'ipc:events'
+const PROMPT_POLISH_EVENT_CHANNEL = 'ipc:prompt-polish-event'
 const WORKER_EXIT_CHANNEL = 'ipc:worker-exit'
+const SESSION_RECOVERY_CHANNEL = 'ipc:session-recovery'
 const EXT_UI_CHANNEL = 'ipc:extension-ui-request'
 const EXT_UI_DISMISS_CHANNEL = 'ipc:extension-ui-dismiss'
 const APP_UPDATE_CHANNEL = 'ipc:app-update-available'
@@ -42,6 +45,12 @@ const api = {
     return () => ipcRenderer.off(EVENTS_CHANNEL, handler)
   },
 
+  onPromptPolishEvent(callback: (event: PromptPolishStreamEvent) => void): () => void {
+    const handler = (_event: unknown, data: PromptPolishStreamEvent): void => callback(data)
+    ipcRenderer.on(PROMPT_POLISH_EVENT_CHANNEL, handler)
+    return () => ipcRenderer.off(PROMPT_POLISH_EVENT_CHANNEL, handler)
+  },
+
   onWorkerExit(
     callback: (info: { code: number; cwd: string; sessionFile?: string | null; poolKey?: string | null }) => void,
   ): () => void {
@@ -51,6 +60,20 @@ const api = {
     ): void => callback(data)
     ipcRenderer.on(WORKER_EXIT_CHANNEL, handler)
     return () => ipcRenderer.off(WORKER_EXIT_CHANNEL, handler)
+  },
+
+  onSessionRecovery(
+    callback: (notice: {
+      sessionFile: string
+      phase: 'started' | 'respawned' | 'resume-triggered' | 'resume-failed' | 'giveup' | 'respawn-idle'
+      reason?: string
+      diagnosis?: string
+      delayMs?: number
+    }) => void,
+  ): () => void {
+    const handler = (_event: unknown, data: Parameters<typeof callback>[0]): void => callback(data)
+    ipcRenderer.on(SESSION_RECOVERY_CHANNEL, handler)
+    return () => ipcRenderer.off(SESSION_RECOVERY_CHANNEL, handler)
   },
 
   onAutoOpened(callback: (info: { workspaceId: string }) => void): () => void {

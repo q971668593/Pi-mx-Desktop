@@ -53,6 +53,8 @@ describe('Main tray lifecycle contract', () => {
       destroyAppTray() {},
       workerManager: { stop: () => { stopCalls += 1; return stopping } },
       sessionPreviewProcess: { stop() {} },
+      stopGitWorkspaceWatch() {},
+      disposeCanvasResources() {},
       disposeCompletionNotifications() {},
       disposeAiActivityGlow() {},
       shutdownTerminals() {},

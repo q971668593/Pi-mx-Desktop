@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { findLiveToolRowByCallId, handleTool } from '../apply-app-event-tool'
 import type { StoreApi } from '../apply-app-event-types'
-import type { TimelineItem } from '../ui-store-types'
+import type { RunState, TimelineItem } from '../ui-store-types'
 
 describe('live tool match by toolCallId only', () => {
   it('findLiveToolRowByCallId ignores name and matches call id', () => {
@@ -31,23 +31,24 @@ describe('live tool match by toolCallId only', () => {
         toolCallId: 'tc2',
         toolName: 'bash',
         toolPhase: 'start',
+        runId: 'r1',
         timestamp: 2,
       },
     ]
-    let toolCount = 0
+    let runState: RunState = { status: 'running', toolCount: 0, errorCount: 0 }
     const api = {
       get: () => ({
         timelineItems,
         streamingAssistantId: null,
-        runState: { status: 'running' as const, toolCount, errorCount: 0 },
+        runState,
         appendTimeline: () => {},
         insertTimelineBefore: () => {},
         updateTimelineItem: (id: string, patch: Partial<TimelineItem>) => {
           const idx = timelineItems.findIndex((i) => i.id === id)
           if (idx >= 0) timelineItems[idx] = { ...timelineItems[idx], ...patch }
         },
-        setRunState: (p: { toolCount?: number }) => {
-          if (p.toolCount != null) toolCount = p.toolCount
+        setRunState: (patch: Partial<RunState>) => {
+          runState = { ...runState, ...patch }
         },
       }),
       set: () => {},
@@ -99,6 +100,7 @@ describe('live tool match by toolCallId only', () => {
     expect(timelineItems[0].toolPhase).toBe('end')
     expect(timelineItems[0].toolOutput).toBe('out-1')
     expect(timelineItems[1].toolPhase).toBe('start')
+    expect(runState.activeTool).toBe('bash')
 
     handleTool(
       {
@@ -118,6 +120,7 @@ describe('live tool match by toolCallId only', () => {
     )
     expect(timelineItems[1].toolPhase).toBe('end')
     expect(timelineItems[1].toolOutput).toBe('out-2')
+    expect(runState.activeTool).toBeUndefined()
   })
 
   it('does not name-fallback when toolCallId missing/unknown', () => {

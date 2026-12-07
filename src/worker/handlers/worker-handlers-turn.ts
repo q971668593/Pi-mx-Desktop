@@ -13,6 +13,7 @@ import {
   beginRunIdentity,
   emit,
   currentSessionModelKey,
+  availableThinkingLevels,
 } from '../worker-runtime.js'
 
 export async function handleInit(msg: WorkerIncomingMessage, reply: WorkerReply): Promise<void> {
@@ -92,7 +93,14 @@ export async function handlePrompt(msg: WorkerIncomingMessage, reply: WorkerRepl
           st.agentTurnActive = true
           st.promptPreflightActive = true
           st.abortAfterPreflight = false
-          emit({ ...baseEvent(), type: 'run', phase: 'started' })
+          emit({
+            ...baseEvent(),
+            type: 'run',
+            phase: 'started',
+            model: currentSessionModelKey(),
+            thinkingLevel: promptSession.thinkingLevel,
+            availableThinkingLevels: availableThinkingLevels(),
+          })
         }
         reply({ type: 'prompt-done' })
         void (async () => {

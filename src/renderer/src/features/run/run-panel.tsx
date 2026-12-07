@@ -2,6 +2,7 @@ import { useUIStore } from '@renderer/stores/ui-store'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { extractTextFromToolOutput } from '@extension-compat/json-path'
+import { toolCallDetailFromPi } from '@shared/tool-call-detail'
 import { cn } from '@renderer/lib/utils'
 import { formatThinkingChip } from '@renderer/lib/format-run-display'
 import {
@@ -65,6 +66,23 @@ function resolveVisualStatus(params: {
 export function RunPanel() {
   const { t } = useTranslation()
   const runState = useUIStore((s) => s.runState)
+  // 当前 run 的进行中工具行（独立于 errorsOpen 的分页快照）：用来把 shell 命令、
+  // 文件路径等具体上下文显示在 activeTool 芯片里，而不是光秃秃一个工具名。
+  const activeToolRow = useUIStore((s) => {
+    const runId = s.runState.activeRunId
+    for (let i = s.timelineItems.length - 1; i >= 0; i--) {
+      const row = s.timelineItems[i]
+      if (
+        row.type === 'tool-call' &&
+        row.toolPhase === 'start' &&
+        row.toolName === s.runState.activeTool &&
+        (runId == null || row.runId === runId)
+      ) {
+        return row
+      }
+    }
+    return null
+  })
   const model = runState.model
   const thinkingLevel = runState.thinkingLevel
   const [tick, setTick] = useState(0)
@@ -215,9 +233,28 @@ export function RunPanel() {
             <Wrench className="mt-0.5 h-3 w-3 shrink-0 text-foreground-secondary/70" />
             <div className="min-w-0">
               <div className="truncate font-mono text-[11px] text-foreground/90">{runState.activeTool}</div>
-              {runState.activeToolStatus && (
-                <p className="mt-0.5 truncate text-[11px] text-foreground-secondary">{runState.activeToolStatus}</p>
-              )}
+              {(() => {
+                const detail = activeToolRow
+                  ? toolCallDetailFromPi(runState.activeTool, activeToolRow.toolArgs, undefined)
+                  : null
+                if (detail?.type === 'bash' && detail.command) {
+                  return (
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-foreground-secondary" title={detail.command}>
+                      {detail.command}
+                    </p>
+                  )
+                }
+                if ((detail?.type === 'read' || detail?.type === 'edit' || detail?.type === 'write') && detail.path) {
+                  return (
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-foreground-secondary" title={detail.path}>
+                      {detail.path}
+                    </p>
+                  )
+                }
+                return runState.activeToolStatus ? (
+                  <p className="mt-0.5 truncate text-[11px] text-foreground-secondary">{runState.activeToolStatus}</p>
+                ) : null
+              })()}
             </div>
           </div>
         )}

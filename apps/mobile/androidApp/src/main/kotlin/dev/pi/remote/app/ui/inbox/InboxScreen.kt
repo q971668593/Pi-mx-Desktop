@@ -422,7 +422,8 @@ fun InboxContent(
                                 )
                             }
                         }
-                        items(list, key = { it.sessionKey }) { SessionRow(it, now, onOpen, showProject = false, onLongPress = onAskDelete?.let { ask -> { ask(it) } }, modifier = Modifier.animateItem()) }
+                        // 不用 animateItem：运行中会话高频更新会让行持续位移，点击手势反复被取消（点不进去）。
+                        items(list, key = { it.sessionKey }) { SessionRow(it, now, onOpen, showProject = false, onLongPress = onAskDelete?.let { ask -> { ask(it) } }) }
                     }
                 }
 
@@ -467,7 +468,8 @@ fun InboxContent(
                             onHide = null,
                         )
                     }
-                    if (!closed) items(temp, key = { it.sessionKey }) { SessionRow(it, now, onOpen, showProject = false, onLongPress = onAskDelete?.let { ask -> { ask(it) } }, modifier = Modifier.animateItem()) }
+                    // 同上：会话行不用 animateItem，保住点击。
+                    if (!closed) items(temp, key = { it.sessionKey }) { SessionRow(it, now, onOpen, showProject = false, onLongPress = onAskDelete?.let { ask -> { ask(it) } }) }
                 }
                 if (inbox.projects.isNotEmpty() && sessions.isEmpty()) {
                     item("no-sessions") { SectionLabel(stringResource(R.string.inbox_empty)) }
@@ -527,6 +529,8 @@ private fun SessionRow(
     // animateItem() 由调用方的 LazyColumn 提供：新跑起来的会话、状态变化会平滑滑入而不是跳一下
     // 左滑露出「删除」：一次手势就到确认，不用先长按再翻面板。
     val swipe = rememberSwipeToDismissBoxState(
+        // 滑到 40% 宽才触发删除：轻微横滑（斜着点行）不会吞掉点击进入会话。
+        positionalThreshold = { totalWidth -> totalWidth * 0.4f },
         confirmValueChange = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) {
                 onLongPress?.invoke()

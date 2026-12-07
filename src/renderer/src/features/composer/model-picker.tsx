@@ -18,6 +18,7 @@ import {
 } from '@renderer/lib/available-models-cache'
 import { sessionFilesEqual } from '@renderer/lib/session-file-key'
 import { commitSessionDisplayMeta } from '@renderer/lib/session-display-meta'
+import { trackPendingSessionConfig } from '@renderer/lib/session-config-barrier'
 import { loadModelThinkingBindings } from '@renderer/lib/model-thinking-bindings'
 import { openSettingsPage } from '@renderer/lib/settings-navigation'
 import { draftModelThinking } from './thinking-level-actions'
@@ -166,12 +167,10 @@ export function ModelPicker() {
     // The popover stays open while the runtime confirms: the row shows a spinner and the
     // other rows are disabled, so the click has visible feedback and cannot be double-fired.
     try {
-      const response = await ipcClient.invoke('model.set', {
-        sessionId: '',
-        sessionFile: targetFile,
-        provider: m.provider,
-        modelId: m.id,
-      })
+      const response = await trackPendingSessionConfig(
+        targetFile,
+        ipcClient.invoke('model.set', { sessionId: '', sessionFile: targetFile, provider: m.provider, modelId: m.id }),
+      )
       if (token !== modelSwitchToken) return
       const actualModel = response.modelId || requestedModel
       // The confirmed model belongs to the session it was set on, even if the view moved on.
