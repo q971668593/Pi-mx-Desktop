@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import './styles/geist-mono.css'
 import './styles/globals.css'
 import './styles/scrollbar-overlay.css'
-import { hydrateIconThemeFromSettings } from './components/icons'
+import { configureIconSettingsFetcher, hydrateIconThemeFromSettings } from './components/icons'
 import { hydrateLanguageFromSettings } from './lib/i18n'
 import './lib/startup-toast-guard'
 import { ensureExtensionUIChannel } from './lib/extension-ui-channel'
@@ -44,7 +44,11 @@ async function bootstrapRenderer(): Promise<void> {
   performance.mark('pi:hydrate-start')
   const [languageHydration, iconThemeHydration] = await Promise.allSettled([
     hydrateLanguageFromSettings(),
-    hydrateIconThemeFromSettings(),
+    (async () => {
+      // 图标系统的 settings 读取走 IPC——在调用处注入，包内不直接碰 ipcClient
+      configureIconSettingsFetcher(async (key: string) => ipcClient.invoke('settings.get', { key }))
+      return hydrateIconThemeFromSettings()
+    })(),
   ])
   if (languageHydration.status === 'rejected') {
     console.warn('[i18n] Unable to restore the saved startup language')

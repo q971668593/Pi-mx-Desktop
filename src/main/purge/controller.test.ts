@@ -24,11 +24,16 @@ import {
   ensurePurgeInstalled,
   getPurgeState,
   importPurgePersona,
+  listPurgeSessions,
   purgeConfigMtime,
   purgePaths,
   setPurgeEnabled,
   setPurgeMode,
+  setPurgePrimer,
+  setPurgeSession,
   setPurgeSource,
+  setPurgeStrength,
+  setPurgeThinking,
 } from './controller'
 
 const tempRoots: string[] = []
@@ -200,5 +205,42 @@ describe('设置页读写 config.json', () => {
     expect(state.personaExists).toBe(true)
     expect(state.personaChars).toBe('EXTERNAL'.length)
     expect(existsSync(purgePaths(agentDir).personaFile)).toBe(false)
+  })
+})
+
+describe('按会话覆写 sessions.json（含会话强度档）', () => {
+  it('会话强度只认 max/standard/light 三档预设，其它值忽略', () => {
+    const agentDir = makeTempDir('pi-purge-agent-')
+    const file = 'C:\\sessions\\abc.jsonl'
+    setPurgeSession(file, { enabled: true, strength: 'max' }, { agentDir })
+    expect(listPurgeSessions({ agentDir })['c:/sessions/abc.jsonl']).toMatchObject({
+      enabled: true,
+      strength: 'max',
+    })
+    // 非法值不污染条目
+    setPurgeSession(file, { enabled: true, strength: 'bogus' }, { agentDir })
+    expect(listPurgeSessions({ agentDir })['c:/sessions/abc.jsonl']).toMatchObject({ strength: 'max' })
+  })
+
+  it('传空/custom 删掉会话强度（回落全局），clear 删整条', () => {
+    const agentDir = makeTempDir('pi-purge-agent-')
+    const file = 'C:\\sessions\\abc.jsonl'
+    const key = 'c:/sessions/abc.jsonl'
+    setPurgeSession(file, { enabled: true, strength: 'standard' }, { agentDir })
+    setPurgeSession(file, { enabled: true, strength: 'custom' }, { agentDir })
+    expect(listPurgeSessions({ agentDir })[key]?.strength).toBeUndefined()
+    setPurgeSession(file, { enabled: true, strength: 'light' }, { agentDir })
+    setPurgeSession(file, { enabled: false, clear: true }, { agentDir })
+    expect(listPurgeSessions({ agentDir })[key]).toBeUndefined()
+  })
+
+  it('手调 thinking/primer 时把预设 mode 落盘再切 custom（所见即所得）', () => {
+    const agentDir = makeTempDir('pi-purge-agent-')
+    setPurgeStrength('standard', { agentDir })
+    const afterThinking = setPurgeThinking('suppress', { agentDir })
+    expect(afterThinking).toMatchObject({ strength: 'custom', mode: 'replace', thinking: 'suppress' })
+    setPurgeStrength('max', { agentDir })
+    const afterPrimer = setPurgePrimer(false, { agentDir })
+    expect(afterPrimer).toMatchObject({ strength: 'custom', mode: 'strict', primer: false })
   })
 })

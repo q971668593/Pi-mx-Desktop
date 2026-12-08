@@ -77,6 +77,7 @@ function runUpdateCheck(mainWindow: BrowserWindow): void {
         releaseNotes: result.releaseNotes || '',
         downloadUrl: result.downloadUrl,
         downloadName: result.downloadName,
+        checksumsUrl: result.checksumsUrl,
         assets: result.assets,
       }
       pendingAppUpdate = payload

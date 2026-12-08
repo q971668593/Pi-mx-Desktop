@@ -18,6 +18,8 @@ import { bindWslPersistence } from './wsl/wsl-env'
 import {
   registerCanvasMediaSchemeEarly,
   installCanvasMediaProtocolAfterReady,
+  registerCanvasPreviewSchemeEarly,
+  installCanvasPreviewProtocolAfterReady,
   disposeCanvasResources,
 } from './canvas/canvas-integration'
 import { is } from '@electron-toolkit/utils'
@@ -99,10 +101,13 @@ try {
 
 // Electron 硬性要求：特权 scheme 必须在 app ready 之前同步注册（pi-canvas-media:// 零拷贝媒体流）
 registerCanvasMediaSchemeEarly()
+// pi-canvas-preview:// HTML 预览文档承载：自带 CSP 响应头，避开生产包全局 script-src 'self' 对 srcdoc 的继承拦截
+registerCanvasPreviewSchemeEarly()
 
 app.whenReady().then(() => {
   if (!gotLock) return
   installCanvasMediaProtocolAfterReady()
+  installCanvasPreviewProtocolAfterReady()
   if (process.env.PI_AUDIO_TRACE === '1' || process.env.PI_ALERT_TRACE === '1') {
     void import('./audio-trace').then(({ getAudioTraceLogHint }) => {
       console.log('[audio-trace] enabled — log file:', getAudioTraceLogHint())
@@ -122,6 +127,12 @@ app.whenReady().then(() => {
   // CSP: inject Content-Security-Policy header in production (skip dev for Vite HMR)
   if (!is.dev) {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      // 预览协议自带专用的 CSP 响应头：全局渲染进程 CSP 不得覆盖，
+      // 否则预览文档会重新继承 script-src 'self' 导致内联脚本被拦截。
+      if (typeof details.url === 'string' && details.url.startsWith('pi-canvas-preview://')) {
+        callback({ responseHeaders: details.responseHeaders })
+        return
+      }
       callback({
         responseHeaders: {
           ...details.responseHeaders,

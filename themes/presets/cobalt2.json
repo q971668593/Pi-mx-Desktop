@@ -1,0 +1,26 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "cobalt2",
+  "name": "Cobalt2",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ffffff",
+      "ink": "#193549",
+      "accent": "#0066cc",
+      "contrast": 45
+    },
+    "dark": {
+      "surface": "#193549",
+      "ink": "#ffffff",
+      "accent": "#0088ff",
+      "contrast": 60,
+      "diffAdded": "#b9ff9f",
+      "diffRemoved": "#ff5fb3"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

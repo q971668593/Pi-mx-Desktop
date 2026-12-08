@@ -1,0 +1,26 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "synthwave84",
+  "name": "Synthwave '84",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#fafafa",
+      "ink": "#262335",
+      "accent": "#00bcd4",
+      "contrast": 45
+    },
+    "dark": {
+      "surface": "#262335",
+      "ink": "#ffffff",
+      "accent": "#36f9f6",
+      "contrast": 60,
+      "diffAdded": "#97f1d8",
+      "diffRemoved": "#ff5e5b"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

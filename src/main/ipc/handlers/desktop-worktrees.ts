@@ -157,4 +157,25 @@ export function registerDesktopWorktreesHandlers(): void {
       return res
     },
   )
+
+  // 一键“合到主工作区”：把次级 worktree 的分支合并进主工作区当前分支。
+  // 主/分身任一脏就拒绝，冲突自动 abort，主分支不会留下半截状态。
+  registerHandlerWithSchema(
+    'ipc:desktop.mergeWorktreeIntoMain',
+    z.object({
+      workspaceId: z.string().min(1),
+      worktreePath: z.string().min(1),
+    }),
+    async ({ workspaceId, worktreePath }) => {
+      const cwd = resolveKnownWorkspace(workspaceId)
+      const listing = await listGitWorktrees(cwd)
+      if (!listing.ok || !listing.repositoryPath) return listing
+      const tree = listing.trees.find((t) => workspacePathsEqual(t.path, worktreePath))
+      if (!tree) return { ok: false, error: '找不到该 worktree（可能已被删除）' }
+      if (tree.isMain) return { ok: false, error: '主工作区无需合并' }
+      if (!tree.branch || tree.detached) return { ok: false, error: '游离 HEAD 的分身无法合并请先切到分支' }
+      const { mergeWorktreeBranchIntoMain } = await import('../../git-worktree-ops')
+      return mergeWorktreeBranchIntoMain(listing.repositoryPath, tree.path, tree.branch)
+    },
+  )
 }

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "witchhazel",
+  "name": "Witch Hazel",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f1e6fb",
+      "ink": "#251638",
+      "accent": "#732bc4",
+      "contrast": 45,
+      "diffAdded": "#177050",
+      "diffRemoved": "#b51e49"
+    },
+    "dark": {
+      "surface": "#282236",
+      "ink": "#f8f8f2",
+      "accent": "#ceb1ff",
+      "contrast": 60,
+      "diffAdded": "#c2ffdf",
+      "diffRemoved": "#ff6e8e"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "light:v2-overrides",
+    "dark:syntax-overrides(7)",
+    "dark:v2-overrides"
+  ]
+}

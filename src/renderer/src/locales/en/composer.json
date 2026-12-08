@@ -150,6 +150,7 @@
   "retry": {
     "reasonTimeout": "Model request timed out",
     "reasonConnection": "Could not reach the model",
+    "reasonTruncated": "Response stream was cut off mid-way",
     "reasonStatus": "Model service returned {{status}}",
     "reasonUnknown": "Model request failed",
     "waiting": "retrying in {{seconds}}s (attempt {{attempt}}/{{max}})",
@@ -375,7 +376,14 @@
     "sessionOn": "Purge is on for this session (click to disable)",
     "sessionOffOverride": "Purge is force-disabled for this session (click to enable)",
     "inheritOn": "Purge is on globally; this session inherits (click to disable for this session)",
-    "inheritOff": "Purge is off globally (click to enable for this session)"
+    "inheritOff": "Purge is off globally (click to enable for this session)",
+    "menuLabel": "Session purge tier",
+    "menuInherit": "Follow global",
+    "menuFull": "Full purge",
+    "menuStandard": "Keep rules",
+    "menuOff": "Off",
+    "tierFull": "Full",
+    "tierStandard": "Std"
   },
   "steerTurn": "Steer now",
   "steerTurnHint": "Guide the current turn (Enter)",

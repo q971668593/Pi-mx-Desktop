@@ -7,7 +7,7 @@ import {
   applyIconTheme,
   isIconThemeLoaded,
   preloadIconTheme,
-} from '@renderer/components/icons'
+} from './index'
 
 describe('lazy icon theme loading', () => {
   afterEach(cleanup)

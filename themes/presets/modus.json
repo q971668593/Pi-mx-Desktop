@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "modus",
+  "name": "Modus",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ffffff",
+      "ink": "#000000",
+      "accent": "#0031a9",
+      "contrast": 45,
+      "diffAdded": "#006800",
+      "diffRemoved": "#a60000"
+    },
+    "dark": {
+      "surface": "#000000",
+      "ink": "#ffffff",
+      "accent": "#2fafff",
+      "contrast": 60,
+      "diffAdded": "#44bc44",
+      "diffRemoved": "#ff5f59"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

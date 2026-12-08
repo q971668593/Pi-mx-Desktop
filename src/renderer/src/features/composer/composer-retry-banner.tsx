@@ -21,6 +21,7 @@ export function retryReasonLabel(errorMessage: string, t: ReturnType<typeof useT
   if (/^429\b|rate[ _-]?limit(?:ed|ing)?|too many requests/i.test(message)) return t('composer:retry.reasonRateLimit')
   if (/timed? ?out/i.test(message)) return t('composer:retry.reasonTimeout')
   if (/connection error|ECONNRESET|socket hang up/i.test(message)) return t('composer:retry.reasonConnection')
+  if (/stream ended before (a terminal response|message_stop)|stream disconnected before completion|cut short after the reply|upstream_stream_read_error|stream was interrupted/i.test(message)) return t('composer:retry.reasonTruncated')
   const status = /^(\d{3})\b/.exec(message)?.[1]
   if (status) return t('composer:retry.reasonStatus', { status })
   if (!message) return t('composer:retry.reasonUnknown')

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "shadesofpurple",
+  "name": "Shades of Purple",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f7ebff",
+      "ink": "#3b2c59",
+      "accent": "#7a5af8",
+      "contrast": 45,
+      "diffAdded": "#c8f8da",
+      "diffRemoved": "#ffc3ef"
+    },
+    "dark": {
+      "surface": "#1a102b",
+      "ink": "#f5f0ff",
+      "accent": "#c792ff",
+      "contrast": 60,
+      "diffAdded": "#53c39f",
+      "diffRemoved": "#d85aa0"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

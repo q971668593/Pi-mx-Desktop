@@ -2,7 +2,7 @@ import { unquoteGitPath } from '../../packages/shared/git-path'
 import { execFile, execFileSync } from 'child_process'
 import { existsSync, readFileSync, statSync } from 'fs'
 import { join } from 'path'
-import { isWslWindowsPath } from '@shared/wsl-path'
+import { isWslWindowsPath, windowsPathToWsl } from '@shared/wsl-path'
 import { getAgentRuntimeConfig } from './wsl/runtime-config'
 import { runGitInWsl, runGitInWslAsync } from './wsl/git-delegate'
 
@@ -81,6 +81,50 @@ export function runGit(
     return { ok: false, notRepo: false, message: short.slice(0, 500) }
   }
   return { ok: true, stdout: r.stdout ?? '' }
+}
+
+/**
+ * 异步 + 二进制安全的 git 调用（审查修复）：runGit 是 execFileSync——
+ * 在主进程同步执行会把整个桌面 UI 冻结（大仓库 ls-tree/cat-file 可达秒级）。
+ * IPC 处理器必须用本函数：stdout 保留原始字节，调用方自行按需解码。
+ */
+export function gitExecBinary(
+  cwd: string,
+  args: string[],
+  opts: { timeout?: number; maxBuffer?: number } = {},
+): Promise<{ ok: true; stdout: Buffer } | { ok: false; message: string }> {
+  if (!isGitRepository(cwd)) {
+    return Promise.resolve({ ok: false, message: '当前目录不是 Git 仓库' })
+  }
+  const distro = activeWslDistro(cwd)
+  const command = distro ? 'wsl.exe' : 'git'
+  const finalArgs = distro
+    ? ['-d', distro, '--cd', windowsPathToWsl(distro, cwd) || '/', '--exec', 'git', ...args]
+    : args
+  return new Promise((resolve) => {
+    execFile(
+      command,
+      finalArgs,
+      {
+        cwd: distro ? undefined : cwd,
+        encoding: 'buffer',
+        timeout: opts.timeout ?? 10000,
+        maxBuffer: opts.maxBuffer ?? 4 * 1024 * 1024,
+        windowsHide: true,
+      },
+      (error, stdout, stderr) => {
+        if (!error) {
+          resolve({ ok: true, stdout: (stdout as Buffer) ?? Buffer.alloc(0) })
+          return
+        }
+        const errBuf = stderr as Buffer | undefined
+        const msg =
+          errBuf?.toString('utf-8').split(/\r?\n/).find((l) => l.trim()) ||
+          (error instanceof Error ? error.message : 'git 命令失败')
+        resolve({ ok: false, message: msg.slice(0, 500) })
+      },
+    )
+  })
 }
 
 /** Raw git run (WSL-aware) with full stdout / stderr; callers interpret the status. */

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "onedarkpro",
+  "name": "One Dark Pro",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f5f6f8",
+      "ink": "#2b303b",
+      "accent": "#528bff",
+      "contrast": 45,
+      "diffAdded": "#c2ebcf",
+      "diffRemoved": "#f7c1c5"
+    },
+    "dark": {
+      "surface": "#1e222a",
+      "ink": "#abb2bf",
+      "accent": "#61afef",
+      "contrast": 60,
+      "diffAdded": "#4b815a",
+      "diffRemoved": "#b2555f"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(4)",
+    "dark:syntax-overrides(4)"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "dune",
+  "name": "Dune",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f6ebd2",
+      "ink": "#261e0c",
+      "accent": "#825600",
+      "contrast": 45,
+      "diffAdded": "#32662e",
+      "diffRemoved": "#ad261f"
+    },
+    "dark": {
+      "surface": "#1b1811",
+      "ink": "#f0e9d6",
+      "accent": "#e6b450",
+      "contrast": 60,
+      "diffAdded": "#95c76f",
+      "diffRemoved": "#eb6b5e"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "light:v2-overrides",
+    "dark:syntax-overrides(7)",
+    "dark:v2-overrides"
+  ]
+}

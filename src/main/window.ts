@@ -13,14 +13,16 @@ import { configStore } from './config-store'
 import { customThemeRendererArgument } from './custom-theme-startup'
 import { workerManager } from './worker-manager'
 import { installWindowCloseGuard } from './window-close-guard'
+import { getKvStore } from './storage/kv-singleton'
 
 const MIN_W = 900
 const MIN_H = 600
 const DEFAULT_W = 1200
 const DEFAULT_H = 800
 
-function readSavedWindowBounds(): { width: number; height: number; x?: number; y?: number } | null {
-  const b = configStore.get('windowBounds')
+type WindowBounds = { width: number; height: number; x?: number; y?: number }
+
+function normalizeBounds(b: WindowBounds | null | undefined): WindowBounds | null {
   if (!b?.width || !b?.height) return null
   if (b.width < MIN_W || b.height < MIN_H) return null
   return {
@@ -31,16 +33,30 @@ function readSavedWindowBounds(): { width: number; height: number; x?: number; y
   }
 }
 
+function readSavedWindowBounds(): WindowBounds | null {
+  const kv = getKvStore()
+  const stored = normalizeBounds(kv.get<WindowBounds>('window-bounds', 'main'))
+  if (stored) return stored
+  // 一次性迁移：electron-store 里的旧值搬入 kv（幂等——kv 有值后不再走这条路）
+  const legacy = normalizeBounds(configStore.get('windowBounds'))
+  if (legacy) {
+    kv.set('window-bounds', 'main', legacy)
+    return legacy
+  }
+  return null
+}
+
 export function persistWindowBounds(win: BrowserWindow): void {
   if (win.isDestroyed()) return
   const bounds = win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()
   if (bounds.width < MIN_W || bounds.height < MIN_H) return
-  configStore.set('windowBounds', {
+  // write-behind 合并：拖拽 resize 的一串小写合并成每次 flush 一行，不再全量重写 JSON。
+  getKvStore().set('window-bounds', 'main', {
     width: bounds.width,
     height: bounds.height,
     x: bounds.x,
     y: bounds.y,
-  })
+  } satisfies WindowBounds)
 }
 
 function attachWindowBoundsPersistence(win: BrowserWindow): void {

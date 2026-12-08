@@ -1,0 +1,24 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "material",
+  "name": "Material",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#fafafa",
+      "ink": "#263238",
+      "accent": "#6182b8",
+      "contrast": 45
+    },
+    "dark": {
+      "surface": "#263238",
+      "ink": "#eeffff",
+      "accent": "#82aaff",
+      "contrast": 60
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

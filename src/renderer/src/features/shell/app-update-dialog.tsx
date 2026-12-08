@@ -79,6 +79,7 @@ export function AppUpdateDialog({
     const result = await ipcClient.invoke('app.downloadUpdate', {
       url: info.downloadUrl,
       fileName: info.downloadName || undefined,
+      checksumsUrl: info.checksumsUrl || undefined,
     })
     if (!result?.ok) {
       setBusy(false)
@@ -97,7 +98,6 @@ export function AppUpdateDialog({
     if (!autoStart || autoStartedRef.current || !info.downloadUrl) return
     autoStartedRef.current = true
     void startUpdate()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, info.downloadUrl])
 
   const progressLabel = (() => {

@@ -150,6 +150,7 @@
   "retry": {
     "reasonTimeout": "模型请求超时",
     "reasonConnection": "连接模型失败",
+    "reasonTruncated": "回答传到一半被掐断",
     "reasonStatus": "模型服务返回 {{status}}",
     "reasonUnknown": "模型请求失败",
     "waiting": "{{seconds}} 秒后自动重试（第 {{attempt}}/{{max}} 次）",
@@ -375,7 +376,14 @@
     "sessionOn": "本会话已开启破甲（点击停用）",
     "sessionOffOverride": "本会话已强制停用破甲（点击启用）",
     "inheritOn": "破甲全局开启，本会话继承（点击本会话停用）",
-    "inheritOff": "破甲全局关闭（点击本会话启用）"
+    "inheritOff": "破甲全局关闭（点击本会话启用）",
+    "menuLabel": "本会话破甲档位",
+    "menuInherit": "跟随全局",
+    "menuFull": "完全破甲",
+    "menuStandard": "保留规则",
+    "menuOff": "关闭",
+    "tierFull": "完全",
+    "tierStandard": "规则"
   },
   "steerTurn": "立即引导",
   "steerTurnHint": "引导当前回合（Enter）",

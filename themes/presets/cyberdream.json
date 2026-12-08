@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "cyberdream",
+  "name": "Cyberdream",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ffffff",
+      "ink": "#16181a",
+      "accent": "#0057d1",
+      "contrast": 45,
+      "diffAdded": "#008b0c",
+      "diffRemoved": "#d11500"
+    },
+    "dark": {
+      "surface": "#16181a",
+      "ink": "#ffffff",
+      "accent": "#5ea1ff",
+      "contrast": 60,
+      "diffAdded": "#5eff6c",
+      "diffRemoved": "#ff6e5e"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

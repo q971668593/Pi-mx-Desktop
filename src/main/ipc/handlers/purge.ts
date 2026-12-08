@@ -67,6 +67,7 @@ export function registerPurgeHandlers(): void {
       enabled: req.enabled,
       mode: req.mode,
       personaId: req.personaId,
+      strength: req.strength,
       clear: req.clear,
     })
     return { ok: true, sessions }

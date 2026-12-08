@@ -1,0 +1,26 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "zenburn",
+  "name": "Zenburn",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ffffef",
+      "ink": "#3f3f3f",
+      "accent": "#5f7f8f",
+      "contrast": 45
+    },
+    "dark": {
+      "surface": "#3f3f3f",
+      "ink": "#dcdccc",
+      "accent": "#8cd0d3",
+      "contrast": 60,
+      "diffAdded": "#8fb28f",
+      "diffRemoved": "#dca3a3"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

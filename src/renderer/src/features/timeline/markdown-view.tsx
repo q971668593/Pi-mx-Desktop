@@ -24,7 +24,7 @@ import {
 import { enrichChildrenWithPaths } from '@renderer/features/timeline/markdown-inline-paths'
 import { FilePathChip } from '@renderer/features/timeline/file-path-chip'
 import { singleFilePath } from '@renderer/lib/file-path-text'
-import { ChatImageGallery } from '@renderer/features/timeline/chat-image'
+import { ChatImageCard, ChatImageGallery } from '@renderer/features/timeline/chat-image'
 import { plainTextFromNode } from '@shared/chat-image-paths'
 import { MarkdownLink } from '@renderer/features/timeline/markdown-link'
 import { MermaidBlock } from '@renderer/features/timeline/mermaid-block'
@@ -398,9 +398,16 @@ const MarkdownView = memo(function MarkdownView({
           </td>
         )
       },
-      img: ({ src, alt }: ComponentPropsWithoutRef<'img'>) => (
-        <img src={src} alt={alt} className="my-2 max-w-full rounded-md border border-border/40" />
-      ),
+      img: ({ src, alt }: ComponentPropsWithoutRef<'img'>) => {
+        const raw = String(src ?? '')
+        // 远端/内联图沿用原生 <img>；本地与工作区相对路径必须走卡片解析——
+        // 原生相对 src 是相对渲染页 URL（file/app 协议）解析的，永远指不到工作区文件。
+        if (/^(https?:|data:|blob:)/i.test(raw.trim())) {
+          return <img src={src} alt={alt} className="my-2 max-w-full rounded-md border border-border/40" />
+        }
+        if (!raw.trim()) return null
+        return <ChatImageCard image={{ path: raw, name: alt ?? '' }} />
+      },
       blockquote: ({ children: ch }: ComponentPropsWithoutRef<'blockquote'>) => (
         <blockquote className="my-2 border-l-2 border-border/50 pl-3 text-muted-foreground">{ch}</blockquote>
       ),

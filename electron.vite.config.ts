@@ -9,6 +9,7 @@ export default defineConfig({
     resolve: {
       alias: {
         '@shared': resolve('packages/shared'),
+        '@session-ui': resolve('packages/session-ui/src'),
       },
     },
     build: {
@@ -41,6 +42,7 @@ export default defineConfig({
     resolve: {
       alias: {
         '@shared': resolve('packages/shared'),
+        '@session-ui': resolve('packages/session-ui/src'),
       },
     },
     build: {
@@ -63,6 +65,7 @@ export default defineConfig({
       alias: {
         '@renderer': resolve('src/renderer/src'),
         '@shared': resolve('packages/shared'),
+        '@session-ui': resolve('packages/session-ui/src'),
         '@extension-compat': resolve('src/extension-compat'),
       },
     },

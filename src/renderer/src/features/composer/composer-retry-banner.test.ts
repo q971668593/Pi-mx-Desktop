@@ -12,6 +12,7 @@ describe('retry notice', () => {
   it('names the common transport failures', () => {
     expect(retryReasonLabel('Request timed out.', t)).toBe('composer:retry.reasonTimeout')
     expect(retryReasonLabel('Connection error.', t)).toBe('composer:retry.reasonConnection')
+    expect(retryReasonLabel('OpenAI Responses stream ended before a terminal response event', t)).toBe('composer:retry.reasonTruncated')
     expect(retryReasonLabel('524 {"title":"A timeout occurred"}', t)).toBe('composer:retry.reasonTimeout')
     expect(retryReasonLabel('520 {"title":"Web server is returning an unknown error"}', t)).toBe('composer:retry.reasonStatus:{"status":"520"}')
     expect(retryReasonLabel('', t)).toBe('composer:retry.reasonUnknown')

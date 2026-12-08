@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#070b16;color:#e8eefc;font-family:system-ui,sans-serif;overflow:hidden;height:100vh}
+#cv{position:fixed;inset:0;display:block}
+.hud{position:fixed;top:14px;left:14px;background:rgba(10,16,32,.72);border:1px solid rgba(120,160,255,.25);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.9}
+.hud b{color:#9fc0ff}.hud .fps{color:#7dffc4}
+.bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;background:rgba(10,16,32,.72);border:1px solid rgba(120,160,255,.25);border-radius:999px;padding:8px 12px;white-space:nowrap}
+.bar button{border:1px solid rgba(120,160,255,.35);background:transparent;color:#dbe6ff;border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer}
+.bar button.on{background:#3b6cff;border-color:#3b6cff;color:#fff}
+.tip{position:fixed;bottom:16px;right:16px;font-size:12px;color:#8fa0c8}
+#diag{position:fixed;top:14px;right:14px;max-width:230px;font-size:12px;line-height:1.6;background:rgba(60,10,10,.8);border:1px solid #f66;border-radius:10px;padding:10px 12px;display:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud">PARTICLE FIELD<div>粒子 <b id="n">…</b> · <span class="fps" id="fps">…</span></div><div>鼠标 = 引力 / 点击 = 爆炸</div></div>
+<div class="bar">
+<button data-m="galaxy" class="on">银河</button><button data-m="fire">烈焰</button><button data-m="ocean">深海</button><button data-m="neon">霓虹</button><button id="burst">爆炸</button>
+</div>
+<div class="tip">拖拽鼠标试试</div>
+<noscript><div style="position:fixed;top:14px;right:14px;max-width:240px;font-size:12px;background:rgba(60,10,10,.85);border:1px solid #f66;border-radius:10px;padding:10px 12px">脚本被沙盒阻止了（noscript 生效请截图发回）</div></noscript>
+<div id="diag"></div>
+<script>
+(function(){
+  function fail(){
+    var d=document.getElementById('diag');
+    d.style.display='block';
+    d.textContent='JS 运行时出错（请截图发回）';
+  }
+  try{
+    var cv=document.getElementById('cv');
+    if(cv===null){fail();return;}
+    var ctx=cv.getContext('2d');
+    function rs(){cv.width=window.innerWidth;cv.height=window.innerHeight;}
+    rs();window.addEventListener('resize',rs);
+    var THEMES={galaxy:['#8ab4ff','#c49bff','#5ff2c8'],fire:['#ffd166','#ff7b54','#ff2e63'],ocean:['#4de3ff','#2e9bff','#9d7bff'],neon:['#ff6bff','#7bffce','#ffe66b']};
+    var theme='galaxy',ps=[],mx=-9999,my=-9999,down=false,i;
+    function rnd3(){return Math.floor(Math.random()*3);}
+    function spawn(x,y){
+      var a=Math.random()*6.283,s=Math.random()*1.6+0.4;
+      var px=(x===undefined)?Math.random()*cv.width:x;
+      var py=(y===undefined)?Math.random()*cv.height:y;
+      return {x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,tick:0,c:THEMES[theme][rnd3()],sz:Math.random()*2.2+0.6};
+    }
+    for(i=0;i!==900;i+=1){ps.push(spawn());}
+    document.getElementById('n').textContent=String(ps.length);
+    window.addEventListener('pointermove',function(e){mx=e.clientX;my=e.clientY;});
+    window.addEventListener('pointerdown',function(e){down=true;explode(e.clientX,e.clientY);});
+    window.addEventListener('pointerup',function(){down=false;});
+    function explode(x,y){
+      for(i=0;i!==120;i+=1){
+        var p=spawn(x,y),a=Math.random()*6.283,s=Math.random()*9+2;
+        p.vx=Math.cos(a)*s;p.vy=Math.sin(a)*s;ps.push(p);
+      }
+      ps.length=Math.min(ps.length,3000);
+      document.getElementById('n').textContent=String(ps.length);
+    }
+    document.getElementById('burst').addEventListener('click',function(){explode(cv.width/2,cv.height/2);});
+    var btns=document.querySelectorAll('[data-m]');
+    for(i=0;i!==btns.length;i+=1){
+      (function(b){
+        b.addEventListener('click',function(){
+          theme=b.getAttribute('data-m');
+          for(var j=0;j!==btns.length;j+=1){btns[j].className='';}
+          b.className='on';
+          for(var k=0;k!==ps.length;k+=1){ps[k].c=THEMES[theme][rnd3()];}
+        });
+      })(btns[i]);
+    }
+    var fpsT=performance.now(),frames=0,tick=0;
+    function frame(){
+      tick+=1;
+      ctx.fillStyle='rgba(7,11,22,0.28)';
+      ctx.fillRect(0,0,cv.width,cv.height);
+      ctx.globalCompositeOperation='lighter';
+      for(var m=0;m!==ps.length;m+=1){
+        var p=ps[m],dx=mx-p.x,dy=my-p.y,d2=dx*dx+dy*dy,d=Math.sqrt(d2)+0.1;
+        var f=(down?-2600:1400)/(d2+900);
+        p.vx+=dx/d*f;p.vy+=dy/d*f;
+        p.vx*=0.985;p.vy*=0.985;p.x+=p.vx;p.y+=p.vy;p.tick+=1;
+        if(p.tick===600){ps[m]=spawn();continue;}
+        ctx.globalAlpha=Math.max(0,1-p.tick/600);
+        ctx.fillStyle=p.c;
+        ctx.beginPath();ctx.arc(p.x,p.y,p.sz,0,6.3);ctx.fill();
+      }
+      ctx.globalAlpha=1;
+      ctx.globalCompositeOperation='source-over';
+      frames+=1;
+      if(frames===30){
+        var now=performance.now();
+        document.getElementById('fps').textContent=String(Math.round(30000/(now-fpsT)))+' fps';
+        fpsT=now;frames=0;
+      }
+      if(tick===5){
+        var el=document.getElementById('fps');
+        el.textContent=el.textContent+' OK';
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }catch(err){fail();}
+})();
+</script>
+</body>
+</html>

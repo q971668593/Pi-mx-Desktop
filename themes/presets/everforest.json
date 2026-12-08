@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "everforest",
+  "name": "Everforest",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#fdf6e3",
+      "ink": "#5c6a72",
+      "accent": "#8da101",
+      "contrast": 45,
+      "diffAdded": "#4db380",
+      "diffRemoved": "#f52a65"
+    },
+    "dark": {
+      "surface": "#2d353b",
+      "ink": "#d3c6aa",
+      "accent": "#a7c080",
+      "contrast": 60,
+      "diffAdded": "#b8db87",
+      "diffRemoved": "#e26a75"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

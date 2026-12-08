@@ -1,0 +1,24 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "mercury",
+  "name": "Mercury",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ffffff",
+      "ink": "#363644",
+      "accent": "#5266eb",
+      "contrast": 45
+    },
+    "dark": {
+      "surface": "#171721",
+      "ink": "#dddde5",
+      "accent": "#8da4f5",
+      "contrast": 60
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

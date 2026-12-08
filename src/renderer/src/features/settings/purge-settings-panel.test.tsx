@@ -37,27 +37,50 @@ describe('PurgeSettings', () => {
     mocks.invoke.mockReset()
   })
 
-  it('打开时读状态：关闭 -> 拨开写 purge.setEnabled，并立刻反映结果', async () => {
+  it('打开时读状态：关闭 -> 点「保留规则」写 setEnabled + setStrength，并立刻反映结果', async () => {
     mocks.invoke.mockImplementation(async (method) => {
       if (method === 'purge.getState') return state()
       if (method === 'purge.setEnabled') return state({ enabled: true })
+      if (method === 'purge.setStrength') return Object.assign(state({ enabled: true }), { strength: 'standard' })
       throw new Error(`unexpected ${method}`)
     })
     render(<PurgeSettings />)
 
-    const row = await screen.findByRole('group', { name: /settings:purge\.enableLabel/ })
-    const toggle = row.querySelector('button[role="switch"]') as HTMLElement | null
-    expect(toggle).not.toBeNull()
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'))
+    const standardBtn = await screen.findByRole('button', { name: 'settings:purge.tier.standard' })
+    await waitFor(() => expect(standardBtn).toHaveAttribute('aria-pressed', 'false'))
 
-    await userEvent.click(toggle!)
+    await userEvent.click(standardBtn)
 
     expect(mocks.invoke).toHaveBeenCalledWith('purge.setEnabled', { enabled: true })
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'))
+    expect(mocks.invoke).toHaveBeenCalledWith('purge.setStrength', { strength: 'standard' })
+    await waitFor(() => expect(standardBtn).toHaveAttribute('aria-pressed', 'true'))
     expect(screen.getByText('settings:purge.badgeOn')).toBeInTheDocument()
   })
 
-  it('切换接管强度时写 purge.setMode', async () => {
+  it('点「完全破甲」写 setStrength max；点「关闭」只关总开关', async () => {
+    mocks.invoke.mockImplementation(async (method) => {
+      if (method === 'purge.getState') return Object.assign(state({ enabled: true }), { strength: 'standard' })
+      if (method === 'purge.setEnabled') return state({ enabled: true })
+      if (method === 'purge.setStrength') return Object.assign(state({ enabled: true }), { strength: 'max' })
+      throw new Error(`unexpected ${method}`)
+    })
+    render(<PurgeSettings />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'settings:purge.tier.full' }))
+    expect(mocks.invoke).toHaveBeenCalledWith('purge.setStrength', { strength: 'max' })
+
+    mocks.invoke.mockClear()
+    mocks.invoke.mockImplementation(async (method) => {
+      if (method === 'purge.getState') return Object.assign(state({ enabled: true }), { strength: 'max' })
+      if (method === 'purge.setEnabled') return state({ enabled: false })
+      throw new Error(`unexpected ${method}`)
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'settings:purge.tier.off' }))
+    expect(mocks.invoke).toHaveBeenCalledWith('purge.setEnabled', { enabled: false })
+    expect(mocks.invoke).not.toHaveBeenCalledWith('purge.setStrength', expect.anything())
+  })
+
+  it('切换接管强度时写 purge.setMode（先展开高级微调）', async () => {
     mocks.invoke.mockImplementation(async (method, request) => {
       if (method === 'purge.getState') return state({ enabled: true })
       if (method === 'purge.setMode') return state({ enabled: true, mode: (request as { mode: PurgeState['mode'] }).mode })
@@ -65,6 +88,7 @@ describe('PurgeSettings', () => {
     })
     render(<PurgeSettings />)
 
+    await userEvent.click(await screen.findByRole('button', { name: /settings:purge\.advancedLabel/ }))
     const select = await screen.findByRole('combobox', { name: 'settings:purge.modeLabel' })
     await userEvent.selectOptions(select, 'replace')
 
@@ -96,7 +120,7 @@ describe('PurgeSettings', () => {
     })
     render(<PurgeSettings />)
 
-    await screen.findByRole('group', { name: /settings:purge\.enableLabel/ })
+    await screen.findByRole('group', { name: /settings:purge\.tierLabel/ })
     await userEvent.click(screen.getByRole('button', { name: 'settings:purge.choosePersona' }))
     expect(mocks.invoke).toHaveBeenCalledWith('purge.choosePersona', {})
   })

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "lucent-orng",
+  "name": "Lucent Orng",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#fff5f0",
+      "ink": "#1a1a1a",
+      "accent": "#EC5B2B",
+      "contrast": 45,
+      "diffRemoved": "#f52a65"
+    },
+    "dark": {
+      "surface": "#2a1a15",
+      "ink": "#eeeeee",
+      "accent": "#EC5B2B",
+      "contrast": 60,
+      "diffRemoved": "#e26a75"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

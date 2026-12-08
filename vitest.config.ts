@@ -25,6 +25,8 @@ export default defineConfig({
       'src/main/**/*.test.ts',
       'src/worker/**/*.test.ts',
       'packages/shared/**/*.test.ts',
+      'packages/session-ui/**/*.test.ts',
+      'packages/session-ui/**/*.test.tsx',
       'src/browser-runtime/**/*.test.ts',
       'src/extension-compat/**/*.test.ts',
       // 自建中转是给 VPS 直接跑的 .mjs（不需要构建），测试也放它旁边
@@ -36,6 +38,7 @@ export default defineConfig({
     alias: {
       '@renderer': resolve('src/renderer/src'),
       '@shared': resolve('packages/shared'),
+      '@session-ui': resolve('packages/session-ui/src'),
       '@extension-compat': resolve('src/extension-compat'),
     },
   },

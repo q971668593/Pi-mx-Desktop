@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "vesper",
+  "name": "Vesper",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f5f4f2",
+      "ink": "#101010",
+      "accent": "#9c5319",
+      "contrast": 45,
+      "diffAdded": "#117e69",
+      "diffRemoved": "#c23030"
+    },
+    "dark": {
+      "surface": "#101010",
+      "ink": "#ffffff",
+      "accent": "#FFC799",
+      "contrast": 60,
+      "diffAdded": "#99FFE4",
+      "diffRemoved": "#FF8080"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

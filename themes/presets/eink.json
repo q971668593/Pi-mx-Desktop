@@ -1,0 +1,29 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "eink",
+  "name": "E-Ink",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ebe9e2",
+      "ink": "#141413",
+      "accent": "#3b3b3e",
+      "contrast": 45,
+      "diffAdded": "#285238",
+      "diffRemoved": "#732929"
+    },
+    "dark": {
+      "surface": "#171716",
+      "ink": "#e6e5e0",
+      "accent": "#a8a8ad",
+      "contrast": 60,
+      "diffAdded": "#8ab89a",
+      "diffRemoved": "#cf8a8a"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(9)",
+    "dark:syntax-overrides(9)",
+    "dark:v2-overrides"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "vercel",
+  "name": "Vercel",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#FFFFFF",
+      "ink": "#171717",
+      "accent": "#0070F3",
+      "contrast": 45,
+      "diffAdded": "#46A758",
+      "diffRemoved": "#E5484D"
+    },
+    "dark": {
+      "surface": "#000000",
+      "ink": "#EDEDED",
+      "accent": "#0070F3",
+      "contrast": 60,
+      "diffAdded": "#63C46D",
+      "diffRemoved": "#FF6166"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

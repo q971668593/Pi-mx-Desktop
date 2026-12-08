@@ -255,6 +255,7 @@ describe('GeneralSettings manual update feedback', () => {
           releaseNotes: 'Fixes',
           downloadUrl: null,
           downloadName: null,
+          checksumsUrl: null,
           assets: [],
         },
       })

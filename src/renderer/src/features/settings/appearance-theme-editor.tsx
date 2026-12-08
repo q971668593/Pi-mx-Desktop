@@ -16,6 +16,7 @@ import { SettingRow, SettingsSection } from '@renderer/features/settings/setting
 import { useSettingsDraft } from '@renderer/features/settings/settings-draft-context'
 import { cn } from '@renderer/lib/utils'
 import { exportThemeString, parseThemeString, type ParsedThemeString } from '@renderer/lib/theme/parse-theme-string'
+import { presetVariantFromJson, validateThemePresetJson } from '@shared/theme-preset-schema'
 import { mixColors } from '@renderer/lib/theme/derive-theme'
 import { presetsFor, presetVariant, type ThemePreset } from '@renderer/lib/theme/presets'
 import {
@@ -214,7 +215,32 @@ function ThemeImportDialog({ open, currentVariant, onCancel, onConfirm }: ThemeI
   if (!open) return null
 
   const preview = () => {
+    const trimmed = value.trim()
     try {
+      // 两种合法输入：pi-theme-v1:/codex-theme-v1: 主题串，或整份预设 JSON（T8.4 校验器）。
+      if (/^\s*\{/.test(trimmed)) {
+        const validation = validateThemePresetJson(trimmed)
+        if (!validation.ok) {
+          setParsed(null)
+          setError(validation.errors.join('\n'))
+          return
+        }
+        const variantFields = presetVariantFromJson(validation.preset, currentVariant)
+        if (!variantFields) {
+          setParsed(null)
+          setError(`预设 ${validation.preset.id} 没有 ${currentVariant} 变体`)
+          return
+        }
+        setParsed({
+          targetVariant: currentVariant,
+          themeVariant: variantFields as ThemeVariant,
+          ignoredFieldCount: 0,
+          ignoredFieldNames: [],
+          sourcePrefix: 'pi-theme-v1',
+        })
+        setError(null)
+        return
+      }
       const next = parseThemeString(value, currentVariant)
       setParsed(next)
       setError(null)
@@ -366,7 +392,7 @@ function PresetCard({ preset, variant, selected, onPick }: { preset: ThemePreset
           <div className="mt-auto mb-1.5 h-1.5 w-6 rounded-full" style={{ background: accent }} />
         </div>
       </div>
-      <span className="truncate px-0.5 text-[12px] text-foreground-secondary group-aria-checked:text-foreground">{t(`settings:appearance.presets.${preset.labelKey}`)}</span>
+      <span className="truncate px-0.5 text-[12px] text-foreground-secondary group-aria-checked:text-foreground">{preset.name ?? t(`settings:appearance.presets.${preset.labelKey}`)}</span>
     </button>
   )
 }

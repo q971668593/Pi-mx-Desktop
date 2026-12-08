@@ -15,6 +15,7 @@ export type GitHubReleaseCheckResult = {
   releaseNotes: string
   downloadUrl: string | null
   downloadName: string | null
+  checksumsUrl: string | null
   assets: AppUpdateAsset[]
   error?: string
   /** Raw attempt detail from the fetch layer (e.g. `latest_http_403`, `atom_http_500`). */
@@ -253,6 +254,7 @@ export async function checkGitHubReleaseUpdate(): Promise<GitHubReleaseCheckResu
       releaseNotes: '',
       downloadUrl: null,
       downloadName: null,
+      checksumsUrl: null,
       assets: [],
       error: fetched.error,
       errorDetail: fetched.detail,
@@ -263,6 +265,7 @@ export async function checkGitHubReleaseUpdate(): Promise<GitHubReleaseCheckResu
   const latest = fetched.release
   const assets = mapAssets(latest.assets)
   const preferred = pickDownloadAsset(assets)
+  const checksumsAsset = latest.assets?.find((a) => a?.name && /^sha256sums(\.txt)?$/i.test(a.name))
   const hasUpdate = isVersionNewer(latest.tag_name, currentVersion)
   const releaseUrl =
     latest.html_url || `https://github.com/${slug}/releases/tag/${latest.tag_name}`
@@ -280,6 +283,7 @@ export async function checkGitHubReleaseUpdate(): Promise<GitHubReleaseCheckResu
     releaseNotes: sanitizeReleaseNotes(latest.body),
     downloadUrl: preferred?.url ?? null,
     downloadName: preferred?.name ?? null,
+    checksumsUrl: checksumsAsset?.browser_download_url ?? null,
     assets,
   }
 }

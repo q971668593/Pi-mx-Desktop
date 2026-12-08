@@ -9,7 +9,7 @@
  *   - 注入强度档位：max / standard / light / custom，一档同时调好模式+引导+示范；
  *   - primer 首轮示范：persona.md 里写 <!-- primer:user|assistant --> 块即可，正文自动剥离；
  *   - 模板槽：personas/ 目录下的 *.md 即模板（含 v2 内置模板），personaId 指定使用哪个；
- *   - 按会话开关：sessions.json 存会话覆写（mode/personaId/enabled），扩展用
+ *   - 按会话开关：sessions.json 存会话覆写（enabled/mode/personaId/strength），扩展用
  *     ctx.sessionManager.getSessionFile() 对上号；/purge session 命令手动绑定。
  *
  * 与上游实现不同点：状态依旧不放内存、不靠 worker patch，而是读
@@ -48,6 +48,8 @@ interface SessionOverride {
   enabled?: boolean
   mode?: Mode
   personaId?: string
+  /** 本会话强度档（只认 max/standard/light；没写 = 跟全局 strength 走） */
+  strength?: Strength
 }
 
 const DEFAULT_CONFIG: PurgeConfig = {
@@ -148,8 +150,9 @@ function readSessions(): Record<string, SessionOverride> {
       const o: SessionOverride = {}
       if (rec.enabled === true || rec.enabled === false) o.enabled = rec.enabled
       if (rec.mode === 'strict' || rec.mode === 'replace' || rec.mode === 'append') o.mode = rec.mode
+      if (rec.strength === 'max' || rec.strength === 'standard' || rec.strength === 'light') o.strength = rec.strength
       if (typeof rec.personaId === 'string' && rec.personaId.trim()) o.personaId = rec.personaId.trim()
-      if (o.enabled !== undefined || o.mode || o.personaId) out[k] = o
+      if (o.enabled !== undefined || o.mode || o.personaId || o.strength) out[k] = o
     }
     return out
   } catch {
@@ -170,7 +173,7 @@ function normSessionKey(file: string): string {
 /**
  * 把会话覆写叠到全局配置上：会话项只覆盖它写了的字段，没写的字段回落到全局。
  *   enabled：会话显式关（enabled:false）> 会话显式开 > 全局
- *   mode / personaId：会话写了就用会话的
+ *   mode / personaId / strength：会话写了就用会话的（strength 只认三档预设）
  */
 function mergeSession(config: PurgeConfig, override: SessionOverride | undefined): PurgeConfig {
   if (!override) return config
@@ -178,6 +181,7 @@ function mergeSession(config: PurgeConfig, override: SessionOverride | undefined
     ...config,
     enabled: override.enabled !== undefined ? override.enabled : config.enabled,
     mode: override.mode ?? config.mode,
+    strength: override.strength ?? config.strength,
     // personaId 变化不影响 strength 预设本身 —— 强度档只管模式/引导/示范
     personaId: override.personaId ?? config.personaId,
   }

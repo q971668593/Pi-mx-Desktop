@@ -38,6 +38,8 @@ import { registerFeedbackHandlers } from './ipc/handlers/feedback'
 import { registerDelegateHandlers } from './ipc/handlers/delegate'
 import { registerMagpieQuotaHandlers } from './ipc/handlers/magpie-quotas'
 import { registerSessionCliHandlers } from './ipc/handlers/session-cli'
+import { registerSnapshotHandlers } from './ipc/handlers/snapshot'
+import { registerLocalStateHandlers } from './ipc/handlers/local-state'
 import { registerDesktopWorktreesHandlers } from './ipc/handlers/desktop-worktrees'
 import { registerGitHubHandlers } from './ipc/handlers/github'
 import { registerGrowHandlers } from './ipc/handlers/grow'
@@ -95,4 +97,6 @@ export function registerAllHandlers(): void {
   registerGrowHandlers()
   registerGrowPrdProjectHandlers()
   registerPromptPolishHandlers()
+  registerSnapshotHandlers()
+  registerLocalStateHandlers()
 }

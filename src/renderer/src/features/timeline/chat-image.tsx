@@ -88,7 +88,7 @@ export function ChatImageGallery({ text, refs }: { text?: string; refs?: ChatIma
   return <div className="mt-2 flex flex-wrap gap-2">{images.map((image) => <ChatImageCard key={image.path} image={image} />)}</div>
 }
 
-function ChatImageCard({ image }: { image: ChatImageRef }) {
+export function ChatImageCard({ image }: { image: ChatImageRef }) {
   const { t } = useTranslation("timeline")
   const workspace = useUIStore((state) => state.currentWorkspace)
   const [src, setSrc] = useState<string | null>(null)

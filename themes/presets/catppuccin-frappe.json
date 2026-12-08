@@ -1,0 +1,26 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "catppuccin-frappe",
+  "name": "Catppuccin Frappe",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#eff1f5",
+      "ink": "#4c4f69",
+      "accent": "#7287fd",
+      "contrast": 45,
+      "diffAdded": "#40a02b",
+      "diffRemoved": "#d20f39"
+    },
+    "dark": {
+      "surface": "#303446",
+      "ink": "#c6d0f5",
+      "accent": "#8caaee",
+      "contrast": 60
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(4)",
+    "dark:syntax-overrides(11)"
+  ]
+}

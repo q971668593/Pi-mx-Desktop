@@ -5,12 +5,15 @@ import { ipcClient } from '@renderer/lib/ipc-client'
 import type { PurgeMode, PurgeState } from '@shared/ipc-contract'
 import { SettingsPageHeader } from '@renderer/features/settings/settings-shell'
 import { PurgeVersionsSection } from '@renderer/features/settings/purge-versions-section'
-import { SettingRow, SettingsSection, Toggle } from '@renderer/features/settings/settings-page-shared'
+import { SettingRow, SettingsSection, Seg, Toggle } from '@renderer/features/settings/settings-page-shared'
 import { btnOutline, selectCls } from '@renderer/features/settings/settings-controls'
 
 const MODES: PurgeMode[] = ['strict', 'replace', 'append']
 const STRENGTHS = ['max', 'standard', 'light', 'custom'] as const
 const THINKINGS = ['anchor', 'tool_cot', 'suppress', 'off'] as const
+
+/** 全局三档：完全破甲（max）/ 保留规则（standard）/ 关闭。light 与 custom 收进高级微调。 */
+type PurgeTier = 'full' | 'standard' | 'off'
 
 /**
  * 上游 persona purge 合并后的扩展状态字段。
@@ -41,6 +44,7 @@ export function PurgeSettings() {
   const [busy, setBusy] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [templateName, setTemplateName] = useState('')
+  const [showAdvanced, setShowAdvanced] = useState(false)
 
   const apply = useCallback((next: PurgeState | null) => {
     if (next) setState(next)
@@ -86,6 +90,15 @@ export function PurgeSettings() {
   const templates = merged?.templates ?? []
   const personaId = merged?.personaId ?? ''
 
+  // 三档推导：关 = 总开关灭；max = 完全破甲；其余（standard/light/custom）都算保留规则家族。
+  const tier: PurgeTier = !enabled ? 'off' : strength === 'max' ? 'full' : 'standard'
+  const setTier = (next: PurgeTier) =>
+    void run(async () => {
+      if (next === 'off') return ipcClient.invoke('purge.setEnabled', { enabled: false })
+      await ipcClient.invoke('purge.setEnabled', { enabled: true })
+      return ipcClient.invoke('purge.setStrength', { strength: next === 'full' ? 'max' : 'standard' })
+    })
+
   return (
     <div className="space-y-1">
       <SettingsPageHeader
@@ -121,8 +134,8 @@ export function PurgeSettings() {
 
       <SettingsSection title={t('settings:purge.switchSection')}>
         <SettingRow
-          label={t('settings:purge.enableLabel')}
-          description={t('settings:purge.enableHint')}
+          label={t('settings:purge.tierLabel')}
+          description={t(`settings:purge.tierDesc.${tier}`)}
           badge={
             <span
               className={
@@ -135,13 +148,31 @@ export function PurgeSettings() {
             </span>
           }
         >
-          <Toggle
-            on={enabled}
+          <Seg<PurgeTier>
+            value={tier}
+            label={t('settings:purge.tierLabel')}
             disabled={busy || !state}
-            onChange={(next) => void run(() => ipcClient.invoke('purge.setEnabled', { enabled: next }))}
+            options={(
+              ['full', 'standard', 'off'] as const
+            ).map((id) => ({ id, label: t(`settings:purge.tier.${id}`), title: t(`settings:purge.tierDesc.${id}`) }))}
+            onChange={(next) => {
+              if (next !== tier) setTier(next)
+            }}
           />
         </SettingRow>
 
+        <div className="mb-3 mt-1">
+          <button
+            type="button"
+            className={btnOutline}
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((v) => !v)}
+          >
+            {showAdvanced ? '▾' : '▸'} {t('settings:purge.advancedLabel')}
+          </button>
+        </div>
+        {showAdvanced && (
+          <>
         <SettingRow
           label={t('settings:purge.modeLabel')}
           description={t(`settings:purge.modeHint.${state?.mode ?? 'strict'}`)}
@@ -239,6 +270,8 @@ export function PurgeSettings() {
             onChange={(next) => void run(() => ipcClient.invoke('purge.setPrimer', { primer: next }))}
           />
         </SettingRow>
+          </>
+        )}
       </SettingsSection>
 
       {/* ── 上游合并：模板槽（v2 模板 + 自定义槽）与按会话覆写 ── */}

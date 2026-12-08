@@ -8,6 +8,7 @@ import log from 'electron-log'
 import { errorMessage } from '@shared/error-message'
 import type { AppUpdateDownloadProgress } from '@shared/app-update'
 import { getMainWindow } from './window'
+import { verifyArtifactAgainstManifest, type VerifyResult } from './update-verify'
 
 export const APP_UPDATE_DOWNLOAD_PROGRESS_CHANNEL = 'ipc:app-update-download-progress'
 
@@ -27,9 +28,29 @@ function safeFileName(name: string): string {
  * Download release asset to temp and open it with the OS (starts installer / AppImage).
  * Non-blocking for UI via progress events; fails quietly if caller swallows errors.
  */
+/**
+ * T10 校验和拉取：SHA256SUMS.txt 与更新包同源同 release。下载失败/为空返回 null——
+ * null 在调用处意味着「无法验证 = 拒绝启动」，绝不降级放行。
+ */
+async function fetchChecksumManifest(url: string): Promise<string | null> {
+  try {
+    const response = await net.fetch(url, {
+      headers: { 'User-Agent': 'pi-desktop', Accept: 'text/plain,*/*' },
+      redirect: 'follow',
+    })
+    if (!response.ok) return null
+    const text = await response.text()
+    return text.trim() ? text : null
+  } catch {
+    return null
+  }
+}
+
 export async function downloadAndLaunchUpdate(opts: {
   url: string
   fileName: string
+  /** SHA256SUMS.txt 的下载地址（来自同一 release 的 assets）。T10：提供则强制验证。 */
+  checksumsUrl?: string
 }): Promise<{ ok: boolean; path?: string; error?: string }> {
   if (downloadInFlight) {
     return { ok: false, error: 'download_in_progress' }
@@ -88,6 +109,28 @@ export async function downloadAndLaunchUpdate(opts: {
     })
 
     await pipeline(nodeStream, createWriteStream(dest))
+
+    // T10 校验和闸：调用方给了清单地址就必须验证通过才能启动安装器。
+    // 清单拉取失败、无条目、摘要不符——全部拒绝并删除已下载文件。
+    if (opts.checksumsUrl) {
+      const manifest = await fetchChecksumManifest(opts.checksumsUrl)
+      let verdict: VerifyResult
+      if (!manifest) {
+        verdict = { status: 'rejected', reason: 'SHA256SUMS 清单拉取失败——无法验证更新包，拒绝启动' }
+      } else {
+        verdict = await verifyArtifactAgainstManifest(manifest, fileName, dest)
+      }
+      if (verdict.status === 'rejected') {
+        try {
+          await unlink(dest)
+        } catch {
+          /* ok */
+        }
+        log.warn('[Updater] checksum verification rejected:', verdict.reason)
+        throw new Error(`checksum_rejected: ${verdict.reason}`)
+      }
+      log.info('[Updater] checksum verified:', fileName, verdict.sha256.slice(0, 16))
+    }
 
     sendProgress({
       phase: 'launching',

@@ -122,6 +122,7 @@ export function registerSettingsHandlers(): void {
         releaseNotes: result.releaseNotes,
         downloadUrl: result.downloadUrl,
         downloadName: result.downloadName,
+        checksumsUrl: result.checksumsUrl ?? null,
         assets: result.assets,
       }
       const { APP_UPDATE_AVAILABLE_CHANNEL, setPendingAppUpdate } = await import('../../updater')
@@ -169,6 +170,7 @@ export function registerSettingsHandlers(): void {
     return downloadAndLaunchUpdate({
       url: String(req.url || ''),
       fileName: String(req.fileName || 'update.bin'),
+      checksumsUrl: req.checksumsUrl ? String(req.checksumsUrl) : undefined,
     })
   })
 

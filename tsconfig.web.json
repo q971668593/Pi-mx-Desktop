@@ -17,6 +17,7 @@
   "include": [
     "src/renderer/**/*",
     "packages/shared/**/*",
+    "packages/session-ui/**/*",
     "src/browser-runtime/**/*",
     "src/extension-compat/adapter-schema.ts",
     "src/extension-compat/json-path.ts",

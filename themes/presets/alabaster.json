@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "alabaster",
+  "name": "Alabaster",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f7f7f7",
+      "ink": "#000000",
+      "accent": "#325cc0",
+      "contrast": 45,
+      "diffAdded": "#448c27",
+      "diffRemoved": "#aa3731"
+    },
+    "dark": {
+      "surface": "#0e1415",
+      "ink": "#cecece",
+      "accent": "#71ade7",
+      "contrast": 60,
+      "diffAdded": "#6abf40",
+      "diffRemoved": "#e06c65"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

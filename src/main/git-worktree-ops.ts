@@ -1,4 +1,4 @@
-import { mkdir, readdir, rmdir } from 'fs/promises'
+import { mkdir, readdir, rm, rmdir } from 'fs/promises'
 import { basename, dirname, join } from 'path'
 import { workspacePathKey, workspacePathsEqual } from '@shared/workspace-path'
 import { gitExec } from './git-workspace'
@@ -124,6 +124,46 @@ export async function createGitWorktree(
   })
 }
 
+/**
+ * 把次级 worktree 的分支合并进主工作区当前分支（一键“合到主工作区”）。
+ * 安全规则：主/分身任一有未提交改动就拒绝；合并不成自动 `merge --abort`，主分支不会留下半截冲突态。
+ */
+export async function mergeWorktreeBranchIntoMain(
+  repoPath: string,
+  worktreePath: string,
+  branch: string,
+): Promise<{ ok: true; mainBranch: string; mergedBranch: string } | { ok: false; error: string }> {
+  const name = branch.trim()
+  if (!name) return { ok: false, error: 'Branch name is required' }
+  return withRepoWorktreeLock(repoPath, async () => {
+    const cur = await gitExec(repoPath, ['branch', '--show-current'], { timeout: 5000 })
+    const mainBranch = (cur.stdout || '').trim()
+    if (cur.status !== 0 || !mainBranch) {
+      return { ok: false, error: '主工作区当前不在任何分支上，无法合并' }
+    }
+    if (mainBranch === name) {
+      return { ok: false, error: `分身分支与主工作区同为 ${name}，无需合并` }
+    }
+    const mainDirty = await gitExec(repoPath, ['status', '--porcelain'], { timeout: 5000 })
+    if ((mainDirty.stdout || '').trim()) {
+      return { ok: false, error: `主工作区（${mainBranch}）有未提交改动，先提交再合并` }
+    }
+    const srcDirty = await gitExec(worktreePath, ['status', '--porcelain'], { timeout: 5000 })
+    if (srcDirty.status !== 0) {
+      return { ok: false, error: '分身目录不可用（可能已被删除）' }
+    }
+    if ((srcDirty.stdout || '').trim()) {
+      return { ok: false, error: `分身分支（${name}）有未提交改动，先提交再合并，未提交的内容合并不进来` }
+    }
+    const res = await gitExec(repoPath, ['merge', '--no-ff', '--no-edit', name], { timeout: 60000 })
+    if (res.status !== 0) {
+      await gitExec(repoPath, ['merge', '--abort'], { timeout: 15000 }).catch(() => {})
+      return { ok: false, error: `合并冲突已自动回退：${firstErrorLine(res.stderr, res.stdout, 'git merge failed')}` }
+    }
+    return { ok: true as const, mainBranch, mergedBranch: name }
+  })
+}
+
 export async function removeGitWorktree(
   cwd: string,
   worktreePath: string,
@@ -138,6 +178,10 @@ export async function removeGitWorktree(
     if (res.status !== 0) {
       return { ok: false, error: firstErrorLine(res.stderr, res.stdout, 'git worktree remove failed') }
     }
+    // git 只删它认识的文件：目录里要是有 junction/残留链接（比如外面挂进来的
+    // node_modules），注册信息清了但目录还在。此时亲手补刀——rm 只删链接本身，
+    // 不会跟进去动目标目录；目录本来就没了时 force:true 是空操作。
+    await rm(worktreePath, { recursive: true, force: true }).catch(() => {})
     await gitExec(repoPath, ['worktree', 'prune'], { timeout: 5000 }).catch(() => {})
     const parentDir = dirname(worktreePath.replace(/[\\/]+$/, ''))
     if (parentDir.endsWith('.worktrees')) {

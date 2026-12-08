@@ -9,6 +9,9 @@ export type AppUpdateAsset = {
   kind: AppUpdateAssetKind
 }
 
+/** SHA256SUMS.txt 清单资产名（与 scripts/generate-release-checksums.mjs 输出一致）。 */
+export const CHECKSUM_MANIFEST_ASSET_NAME = 'SHA256SUMS.txt'
+
 export type AppUpdateAvailableInfo = {
   currentVersion: string
   latestVersion: string
@@ -18,6 +21,8 @@ export type AppUpdateAvailableInfo = {
   /** Preferred download for this platform, if any */
   downloadUrl: string | null
   downloadName: string | null
+  /** SHA256SUMS.txt 下载地址——存在即强制校验和验证（T10），缺失/不符拒绝启动 */
+  checksumsUrl: string | null
   assets: AppUpdateAsset[]
 }
 

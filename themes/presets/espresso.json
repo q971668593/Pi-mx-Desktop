@@ -1,0 +1,30 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "espresso",
+  "name": "Espresso",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f1e4d3",
+      "ink": "#291a10",
+      "accent": "#964b18",
+      "contrast": 45,
+      "diffAdded": "#2e6b35",
+      "diffRemoved": "#a6281e"
+    },
+    "dark": {
+      "surface": "#1e1612",
+      "ink": "#efe1d4",
+      "accent": "#e09052",
+      "contrast": 60,
+      "diffAdded": "#8ec479",
+      "diffRemoved": "#e86f61"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "light:v2-overrides",
+    "dark:syntax-overrides(7)",
+    "dark:v2-overrides"
+  ]
+}

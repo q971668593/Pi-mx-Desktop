@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "tokyonight",
+  "name": "Tokyonight",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#e1e2e7",
+      "ink": "#273153",
+      "accent": "#2e7de9",
+      "contrast": 45,
+      "diffAdded": "#4f8f7b",
+      "diffRemoved": "#d05f7c"
+    },
+    "dark": {
+      "surface": "#1a1b26",
+      "ink": "#c0caf5",
+      "accent": "#7aa2f7",
+      "contrast": 60,
+      "diffAdded": "#41a6b5",
+      "diffRemoved": "#c34043"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(5)",
+    "dark:syntax-overrides(5)"
+  ]
+}

@@ -61,6 +61,8 @@ export const purgeSetSessionSchema = z.object({
   enabled: z.boolean(),
   mode: z.enum(['strict', 'replace', 'append']).optional(),
   personaId: z.string().max(64).optional(),
+  /** 本会话强度档（只认三档预设；不传 = 跟全局走）。 */
+  strength: z.enum(['max', 'standard', 'light']).optional(),
   /** 显式删除覆写条目（回到继承全局）。不传时 enabled:false 是「停用覆写」语义。 */
   clear: z.boolean().optional(),
 })
@@ -645,6 +647,25 @@ export const rewindRunCommandSchema = looseRequest({
   text: z.string().optional(),
 })
 
+// ── T6 内容寻址快照：tree 对比 / 读文件 / 按路径还原 ──
+export const snapshotDiffSchema = looseRequest({
+  cwd: z.string().optional(),
+  beforeSha: z.string().optional(),
+  afterSha: z.string().optional(),
+})
+
+export const snapshotReadFileSchema = looseRequest({
+  cwd: z.string().optional(),
+  treeSha: z.string().optional(),
+  path: z.string().optional(),
+})
+
+export const snapshotRestoreFileSchema = looseRequest({
+  cwd: z.string().optional(),
+  treeSha: z.string().optional(),
+  path: z.string().optional(),
+})
+
 export const sessionForkSchema = looseRequest({
   title: z.string().optional(),
   entryId: z.string().optional(),
@@ -982,3 +1003,20 @@ export const promptPolishCancelSchema = z
     polishId: z.string().trim().min(1).max(120),
   })
   .strict()
+
+// ── T7 本地状态 KV：namespace 白名单内的键值读写 ──
+export const kvGetSchema = looseRequest({
+  namespace: z.string().optional(),
+  key: z.string().optional(),
+})
+
+export const kvSetSchema = looseRequest({
+  namespace: z.string().optional(),
+  key: z.string().optional(),
+  value: z.unknown().optional(),
+})
+
+export const kvDeleteSchema = looseRequest({
+  namespace: z.string().optional(),
+  key: z.string().optional(),
+})

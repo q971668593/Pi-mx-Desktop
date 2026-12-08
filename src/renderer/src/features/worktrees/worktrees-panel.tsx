@@ -12,18 +12,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import {
-  ArrowRight,
   CheckCircle2,
   Clock,
-  Copy,
   FolderGit2,
-  FolderOpen,
   GitBranch,
   GitFork,
-  MessageSquare,
   Plus,
   RefreshCw,
-  Terminal,
   Trash2,
   Users,
   XCircle,
@@ -93,6 +88,7 @@ export function WorktreesPanel() {
   const [jobs, setJobs] = useState<LaunchJob[]>([])
   const [confirmRemovePath, setConfirmRemovePath] = useState<string | null>(null)
   const [removingPath, setRemovingPath] = useState<string | null>(null)
+  const [mergingPath, setMergingPath] = useState<string | null>(null)
   const [confirmCleanAll, setConfirmCleanAll] = useState(false)
   const [cleaningAll, setCleaningAll] = useState(false)
 
@@ -255,6 +251,25 @@ export function WorktreesPanel() {
       toast.error(msg)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleMergeIntoMain = async (tree: EnrichedWorktree) => {
+    if (!currentWorkspace || tree.isMain || mergingPath) return
+    setMergingPath(tree.path)
+    try {
+      const res = (await ipcClient.invoke('ipc:desktop.mergeWorktreeIntoMain', {
+        workspaceId: currentWorkspace,
+        worktreePath: tree.path,
+      })) as { ok?: boolean; mainBranch?: string; mergedBranch?: string; error?: string }
+      if (!res?.ok) {
+        toast.error(res?.error || '合并失败')
+        return
+      }
+      toast.success(`已把 ${res.mergedBranch} 合到 ${res.mainBranch}`)
+      void loadWorktrees()
+    } finally {
+      setMergingPath(null)
     }
   }
 
@@ -601,66 +616,71 @@ export function WorktreesPanel() {
                       )}
                     </button>
 
-                    <div className="flex shrink-0 items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
                       <button
                         type="button"
                         title="在这里开新对话"
-                        aria-label="在这里开新对话"
                         onClick={() => void activateWorkspace(tree.path, { preferHome: true })}
-                        className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
+                        className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
                       >
-                        <MessageSquare className="h-3.5 w-3.5" />
+                        新对话
                       </button>
                       <button
                         type="button"
                         title="在此目录打开终端"
-                        aria-label="在此目录打开终端"
                         onClick={() => void openTerminalTab(undefined, tree.path)}
-                        className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
+                        className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
                       >
-                        <Terminal className="h-3.5 w-3.5" />
+                        终端
                       </button>
                       <button
                         type="button"
                         title="在文件夹中显示"
-                        aria-label="在文件夹中显示"
                         onClick={() => void ipcClient.invoke('shell.showItemInFolder', { path: tree.path }).catch(() => {})}
-                        className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
+                        className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
                       >
-                        <FolderOpen className="h-3.5 w-3.5" />
+                        文件夹
                       </button>
                       <button
                         type="button"
                         title="复制路径"
-                        aria-label="复制路径"
                         onClick={() => {
                           void navigator.clipboard.writeText(tree.path)
                           toast.success('已复制路径')
                         }}
-                        className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
+                        className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
                       >
-                        <Copy className="h-3 w-3" />
+                        复制
                       </button>
                       {!isCurrent && (
                         <button
                           type="button"
                           title="进入这个 worktree"
-                          aria-label="进入这个 worktree"
                           onClick={() => void activateWorkspace(tree.path)}
-                          className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
+                          className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-[var(--bg-hover)] hover:text-foreground"
                         >
-                          <ArrowRight className="h-3.5 w-3.5" />
+                          进入
+                        </button>
+                      )}
+                      {!tree.isMain && tree.branch && !tree.detached && (
+                        <button
+                          type="button"
+                          title={`把 ${tree.branch} 合并到主工作区当前分支`}
+                          disabled={mergingPath === tree.path}
+                          onClick={() => void handleMergeIntoMain(tree)}
+                          className="rounded px-1.5 py-0.5 text-[11px] font-medium text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-500 disabled:opacity-50 dark:text-emerald-400"
+                        >
+                          {mergingPath === tree.path ? '合并中…' : '合到主工作区'}
                         </button>
                       )}
                       {!tree.isMain && (
                         <button
                           type="button"
                           title={tree.occupiedByTeam ? '团队占用中，删除前请先在团队看板收尾' : '删除这个 worktree'}
-                          aria-label="删除这个 worktree"
                           onClick={() => setConfirmRemovePath(confirming ? null : tree.path)}
-                          className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          删除
                         </button>
                       )}
                     </div>

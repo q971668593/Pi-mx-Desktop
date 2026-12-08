@@ -1,8 +1,8 @@
-export { APP_ICON_NAMES, LEGACY_ICON_ALIASES, normalizeLegacyIconName } from './icon-names'
-export type { AppIconName } from './icon-names'
-export type { AppIconComponent, AppIconProps } from './types'
-export { applyIconTheme, createAppIcon, hydrateIconThemeFromSettings, isIconThemeLoaded, preloadIconTheme, resolveAppIcon, ThemedIcon, useIconThemeStore } from './icon-runtime'
-import { createAppIcon } from './icon-runtime'
+export { APP_ICON_NAMES, LEGACY_ICON_ALIASES, normalizeLegacyIconName } from '@session-ui/icons'
+export type { AppIconName } from '@session-ui/icons'
+export type { AppIconComponent, AppIconProps } from '@session-ui/icons'
+export { applyIconTheme, configureIconSettingsFetcher, createAppIcon, hydrateIconThemeFromSettings, isIconThemeLoaded, preloadIconTheme, resolveAppIcon, ThemedIcon, useIconThemeStore } from '@session-ui/icons'
+import { createAppIcon } from '@session-ui/icons'
 
 export const Activity = createAppIcon('activity', 'Activity')
 export const AlertCircle = createAppIcon('alert-circle', 'AlertCircle')

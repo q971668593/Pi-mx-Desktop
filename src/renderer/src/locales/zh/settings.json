@@ -1741,7 +1741,19 @@
     "versionRestoreConfirm": "确认回切？",
     "versionRestored": "已回切到 {{id}}",
     "versionRestoredAuto": "已回切；回切前的内容自动存为 {{id}}",
-    "versionMissing": "这份快照的正文已找不到"
+    "versionMissing": "这份快照的正文已找不到",
+    "tierLabel": "破甲档位",
+    "tier": {
+      "full": "完全破甲",
+      "standard": "保留规则",
+      "off": "关闭"
+    },
+    "tierDesc": {
+      "full": "完全破甲：身份全换，一点不留，能力最强（项目规则与技能列表也会丢，真干活前先确认人设里写全了规矩）。",
+      "standard": "保留规则：换身份、保工具与项目规则，日常推荐。",
+      "off": "关闭：所有会话回到 Pi 原生身份。"
+    },
+    "advancedLabel": "高级微调（接管强度 / 注入强度 / 思考引导 / 首轮示范）"
   },
   "promptInject": {
     "title": "提示词注入",

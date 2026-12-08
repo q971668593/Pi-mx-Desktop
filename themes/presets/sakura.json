@@ -1,0 +1,30 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "sakura",
+  "name": "Sakura",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#fde8f0",
+      "ink": "#301122",
+      "accent": "#c22575",
+      "contrast": 45,
+      "diffAdded": "#1e754c",
+      "diffRemoved": "#c41d46"
+    },
+    "dark": {
+      "surface": "#24141f",
+      "ink": "#f9e8f1",
+      "accent": "#f26cb2",
+      "contrast": 60,
+      "diffAdded": "#7ddba6",
+      "diffRemoved": "#ff6b8b"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "light:v2-overrides",
+    "dark:syntax-overrides(7)",
+    "dark:v2-overrides"
+  ]
+}

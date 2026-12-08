@@ -1,0 +1,24 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "palenight",
+  "name": "Palenight",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#fafafa",
+      "ink": "#292d3e",
+      "accent": "#4976eb",
+      "contrast": 45
+    },
+    "dark": {
+      "surface": "#292d3e",
+      "ink": "#a6accd",
+      "accent": "#82aaff",
+      "contrast": 60
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

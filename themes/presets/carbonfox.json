@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "carbonfox",
+  "name": "Carbonfox",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f4f4f4",
+      "ink": "#161616",
+      "accent": "#0072c3",
+      "contrast": 45,
+      "diffAdded": "#198038",
+      "diffRemoved": "#da1e28"
+    },
+    "dark": {
+      "surface": "#393939",
+      "ink": "#f2f4f8",
+      "accent": "#33b1ff",
+      "contrast": 60,
+      "diffAdded": "#42be65",
+      "diffRemoved": "#ff8389"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

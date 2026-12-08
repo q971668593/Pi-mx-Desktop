@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "ayu",
+  "name": "Ayu",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#fdfaf4",
+      "ink": "#4f5964",
+      "accent": "#4aa8c8",
+      "contrast": 45,
+      "diffAdded": "#b1d780",
+      "diffRemoved": "#e6656a"
+    },
+    "dark": {
+      "surface": "#0f1419",
+      "ink": "#d6dae0",
+      "accent": "#3fb7e3",
+      "contrast": 60,
+      "diffAdded": "#59c57c",
+      "diffRemoved": "#f58572"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

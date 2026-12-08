@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "poimandres",
+  "name": "Poimandres",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#e8f0fa",
+      "ink": "#182436",
+      "accent": "#1a6fb5",
+      "contrast": 45,
+      "diffAdded": "#137a65",
+      "diffRemoved": "#b5386c"
+    },
+    "dark": {
+      "surface": "#1b1e28",
+      "ink": "#e4f0fb",
+      "accent": "#5de4c7",
+      "contrast": 60,
+      "diffAdded": "#5de4c7",
+      "diffRemoved": "#d0679d"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

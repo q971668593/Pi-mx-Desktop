@@ -37,11 +37,13 @@ export interface PurgeConfig {
   strength: PurgeStrength | ''
 }
 
-/** 按会话覆写（sessions.json）：只写想覆盖的字段，其余回落全局。 */
+/** 按会话覆写（sessions.json）：只写想覆盖的字段，其余回落全局。
+ * strength 只认 max/standard/light 三档预设；会话没写（或 custom/空）= 跟全局走。 */
 export interface PurgeSessionOverride {
   enabled?: boolean
   mode?: PurgeMode
   personaId?: string
+  strength?: PurgeStrength
 }
 
 export interface PurgeState extends PurgeConfig {
@@ -182,7 +184,10 @@ function readSessionsFile(file: string): Record<string, PurgeSessionOverride> {
       if (rec.enabled === true || rec.enabled === false) o.enabled = rec.enabled
       if (VALID_MODE.includes(String(rec.mode))) o.mode = rec.mode as PurgeMode
       if (typeof rec.personaId === 'string' && rec.personaId.trim()) o.personaId = rec.personaId.trim()
-      if (o.enabled !== undefined || o.mode || o.personaId) out[k] = o
+      if (rec.strength === 'max' || rec.strength === 'standard' || rec.strength === 'light') {
+        o.strength = rec.strength as PurgeStrength
+      }
+      if (o.enabled !== undefined || o.mode || o.personaId || o.strength) out[k] = o
     }
     return out
   } catch {
@@ -212,7 +217,7 @@ export function listPurgeSessions(options?: { agentDir?: string }): Record<strin
  */
 export function setPurgeSession(
   sessionFile: string,
-  patch: { enabled: boolean; mode?: string; personaId?: string; clear?: boolean },
+  patch: { enabled: boolean; mode?: string; personaId?: string; strength?: string; clear?: boolean },
   options?: { agentDir?: string },
 ): Record<string, PurgeSessionOverride> {
   const key = normSessionKey(sessionFile)
@@ -226,6 +231,12 @@ export function setPurgeSession(
     if (VALID_MODE.includes(String(patch.mode))) entry.mode = patch.mode as PurgeMode
     if (typeof patch.personaId === 'string' && patch.personaId.trim() && PERSONA_ID_RE.test(patch.personaId.trim())) {
       entry.personaId = patch.personaId.trim()
+    }
+    // 会话强度只认三档预设；传空/custom = 删掉会话强度（回落全局）。
+    if (patch.strength === 'max' || patch.strength === 'standard' || patch.strength === 'light') {
+      entry.strength = patch.strength
+    } else if (patch.strength === '' || patch.strength === 'custom') {
+      delete entry.strength
     }
     map[key] = entry
   }
@@ -393,13 +404,33 @@ export function setPurgeMode(mode: string, options?: { agentDir?: string }): Pur
   return getPurgeState({ ...options, agentDir })
 }
 
+/** 预设档当前实际用的 mode（与扩展 effectiveKnobs 同规则）：手调散装字段前先把预设落盘，避免切 custom 后暴露陈旧的 mode 原始值。 */
+function resolvePresetMode(config: PurgeConfig): PurgeMode {
+  switch (config.strength) {
+    case 'max':
+      return 'strict'
+    case 'standard':
+      return 'replace'
+    case 'light':
+      return 'append'
+    default:
+      return config.mode
+  }
+}
+
 /** 切换思考引导（anchor/tool_cot/suppress/off）。 */
 export function setPurgeThinking(thinking: string, options?: { agentDir?: string }): PurgeState {
   const normalized: PurgeThinking = VALID_THINKING.includes(thinking) ? (thinking as PurgeThinking) : 'anchor'
   const agentDir = options?.agentDir ?? resolveActiveAgentDir()
   const paths = purgePaths(agentDir)
   const { config } = readConfigFile(paths.configFile)
-  writeConfigFile(paths.configFile, { ...config, thinking: normalized })
+  // 手调引导 → 强度落 custom，避免预设档把引导盖回去（与 setPurgeMode 同规则）
+  writeConfigFile(paths.configFile, {
+    ...config,
+    mode: resolvePresetMode(config),
+    thinking: normalized,
+    strength: 'custom',
+  })
   return getPurgeState({ ...options, agentDir })
 }
 
@@ -408,7 +439,13 @@ export function setPurgePrimer(primer: boolean, options?: { agentDir?: string })
   const agentDir = options?.agentDir ?? resolveActiveAgentDir()
   const paths = purgePaths(agentDir)
   const { config } = readConfigFile(paths.configFile)
-  writeConfigFile(paths.configFile, { ...config, primer: primer === true })
+  // 手调示范 → 强度落 custom，避免预设档把 primer 盖回去（与 setPurgeMode 同规则）
+  writeConfigFile(paths.configFile, {
+    ...config,
+    mode: resolvePresetMode(config),
+    primer: primer === true,
+    strength: 'custom',
+  })
   return getPurgeState({ ...options, agentDir })
 }
 

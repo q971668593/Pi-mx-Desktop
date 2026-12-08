@@ -1746,7 +1746,19 @@
     "versionRestoreConfirm": "Confirm restore?",
     "versionRestored": "Restored {{id}}",
     "versionRestoredAuto": "Restored; previous content saved as {{id}}",
-    "versionMissing": "Snapshot body is missing"
+    "versionMissing": "Snapshot body is missing",
+    "tierLabel": "Purge tier",
+    "tier": {
+      "full": "Full purge",
+      "standard": "Keep rules",
+      "off": "Off"
+    },
+    "tierDesc": {
+      "full": "Full purge: identity fully replaced, nothing retained, max capability (project rules and skill list are dropped too — make sure your persona restates the rules).",
+      "standard": "Keep rules: swap identity, keep tools and project rules. Recommended for daily use.",
+      "off": "Off: all sessions fall back to the native Pi identity."
+    },
+    "advancedLabel": "Advanced tuning (mode / strength / thinking / primer)"
   },
   "promptInject": {
     "title": "Prompt injection",

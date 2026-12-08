@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "dracula",
+  "name": "Dracula",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f8f8f2",
+      "ink": "#1f1f2f",
+      "accent": "#7c6bf5",
+      "contrast": 45,
+      "diffAdded": "#9fe3b3",
+      "diffRemoved": "#f8a1b8"
+    },
+    "dark": {
+      "surface": "#1d1e28",
+      "ink": "#f8f8f2",
+      "accent": "#bd93f9",
+      "contrast": 60,
+      "diffAdded": "#2fb27d",
+      "diffRemoved": "#ff6b81"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(6)",
+    "dark:syntax-overrides(6)"
+  ]
+}

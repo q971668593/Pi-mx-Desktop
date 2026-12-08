@@ -1,9 +1,13 @@
 import type { ThemeVariant, ThemeVariantKey } from '@shared/custom-theme'
+import { presetVariantFromJson } from '@shared/theme-preset-schema'
+import { GENERATED_THEME_PRESETS } from './preset-gallery.generated'
 
 export type ThemePreset = {
   id: string
-  /** i18n key under settings:appearance.presets */
+  /** i18n key under settings:appearance.presets；generated 预设没有 i18n 键时用 name 直显 */
   labelKey: string
+  /** generated 预设的原始展示名（opencode 调色板名） */
+  name?: string
   light?: ThemeVariant
   dark?: ThemeVariant
 }
@@ -207,11 +211,28 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
 ]
 
+// ── T8.4 generated 画廊（opencode 调色板转换产物，MIT）──
+// 与手工调优预设撞名时跳过 generated——手工版带字体/圆角/阴影等更细的调校。
+const builtinIds = new Set(THEME_PRESETS.map((p) => p.id))
+const GENERATED_PRESETS: ThemePreset[] = GENERATED_THEME_PRESETS.filter((json) => !builtinIds.has(json.id)).map((json) => {
+  const light = presetVariantFromJson(json, 'light')
+  const dark = presetVariantFromJson(json, 'dark')
+  return {
+    id: json.id,
+    labelKey: json.id, // 无 i18n 键——PresetCard 用 name 直显
+    name: json.name,
+    ...(light ? { light: light as ThemeVariant } : {}),
+    ...(dark ? { dark: dark as ThemeVariant } : {}),
+  }
+})
+
+const ALL_PRESETS: ThemePreset[] = [...THEME_PRESETS, ...GENERATED_PRESETS]
+
 export function presetVariant(id: string, variant: ThemeVariantKey): ThemeVariant | undefined {
-  const v = THEME_PRESETS.find((p) => p.id === id)?.[variant]
+  const v = ALL_PRESETS.find((p) => p.id === id)?.[variant]
   return v ? structuredClone(v) : undefined
 }
 
 export function presetsFor(variant: ThemeVariantKey): ThemePreset[] {
-  return THEME_PRESETS.filter((p) => p.id === 'default' || p[variant])
+  return ALL_PRESETS.filter((p) => p.id === 'default' || p[variant])
 }

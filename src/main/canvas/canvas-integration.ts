@@ -22,6 +22,11 @@ import {
   registerCanvasMediaScheme,
   clearAllCanvasMediaGrants,
 } from './media-protocol'
+import {
+  installCanvasPreviewProtocol,
+  registerCanvasPreviewScheme,
+} from './preview-protocol'
+import { clearAllCanvasPreviewContents } from './preview-store'
 import { stopAllAdbStreams } from './adb-service'
 import { unwatchAllCanvasFiles } from './canvas-file-service'
 
@@ -42,6 +47,22 @@ export function installCanvasMediaProtocolAfterReady(): void {
 }
 
 /**
+ * 注册 pi-canvas-preview:// 特权 scheme（HTML 预览文档承载协议）。
+ * 必须在 app ready 之前同步调用（Electron 硬性要求）。
+ */
+export function registerCanvasPreviewSchemeEarly(): void {
+  registerCanvasPreviewScheme()
+}
+
+/**
+ * 安装 pi-canvas-preview:// 协议处理器。
+ * 必须在 app ready 之后调用（protocol.handle 的运行时约束）。
+ */
+export function installCanvasPreviewProtocolAfterReady(): void {
+  installCanvasPreviewProtocol()
+}
+
+/**
  * 应用退出前的画布资源清理：停掉所有 adb 画面轮询、文件 watch 与媒体授权 token。
  * 集成者可选地在 app 'before-quit' / window-all-closed 时调用；不调用也不会泄漏到系统，
  * 只是进程退出时多几毫秒清理时间。
@@ -59,6 +80,11 @@ export function disposeCanvasResources(): void {
   }
   try {
     clearAllCanvasMediaGrants()
+  } catch {
+    /* 同上 */
+  }
+  try {
+    clearAllCanvasPreviewContents()
   } catch {
     /* 同上 */
   }

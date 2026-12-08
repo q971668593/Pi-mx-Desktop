@@ -748,6 +748,69 @@ ${SANDBOX_BRIDGE_SCRIPT}
 </html>`
   }, [compiled, detectedMode, payload.css, rawSource, reloadNonce])
 
+  // 预览文档改走 pi-canvas-preview:// 协议而非 srcDoc：生产包全局 CSP（script-src 'self'）
+  // 会被 srcdoc 继承并静默拦截内联脚本；协议文档自带 CSP，脚本恢复执行。
+  // 注册失败（如单测/无桥环境）时回退 srcDoc，保证静态内容仍可见。
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const previewTokenRef = useRef<string | null>(null)
+  const previewSeqRef = useRef(0)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.piDesktop || !srcDoc) {
+      setPreviewUrl(null)
+      return
+    }
+    const seq = (previewSeqRef.current += 1)
+    let cancelled = false
+    const publish = async () => {
+      try {
+        if (!previewTokenRef.current) {
+          const res = (await ipcClient.invoke('canvas.preview.register', { html: srcDoc })) as {
+            ok?: boolean
+            token?: string
+            url?: string
+          }
+          if (cancelled || previewSeqRef.current !== seq) {
+            if (res?.token) void ipcClient.invoke('canvas.preview.revoke', { token: res.token }).catch(() => {})
+            return
+          }
+          if (!res?.ok || !res.token || !res.url) {
+            setPreviewUrl(null)
+            return
+          }
+          previewTokenRef.current = res.token
+          setPreviewUrl(res.url)
+        } else {
+          const res = (await ipcClient.invoke('canvas.preview.update', {
+            token: previewTokenRef.current,
+            html: srcDoc,
+          })) as { ok?: boolean; url?: string }
+          if (cancelled || previewSeqRef.current !== seq) return
+          if (!res?.ok || !res.url) {
+            previewTokenRef.current = null
+            setPreviewUrl(null)
+            return
+          }
+          setPreviewUrl(res.url)
+        }
+      } catch {
+        if (!cancelled && previewSeqRef.current === seq) setPreviewUrl(null)
+      }
+    }
+    void publish()
+    return () => {
+      cancelled = true
+    }
+  }, [srcDoc])
+  useEffect(() => {
+    return () => {
+      const token = previewTokenRef.current
+      previewTokenRef.current = null
+      if (token && typeof window !== 'undefined' && window.piDesktop) {
+        void ipcClient.invoke('canvas.preview.revoke', { token }).catch(() => {})
+      }
+    }
+  }, [])
+
   const copySource = () => {
     void navigator.clipboard.writeText(rawSource).then(() => {
       setCopied(true)
@@ -952,7 +1015,8 @@ ${SANDBOX_BRIDGE_SCRIPT}
             key={reloadNonce}
             title={payload.title || surface.title}
             sandbox={payload.allowScripts === false ? '' : 'allow-scripts'}
-            srcDoc={srcDoc}
+            src={previewUrl ?? undefined}
+            srcDoc={previewUrl ? undefined : srcDoc}
             onLoad={() => {
               pushThemeVarsToIframe()
               if (pickerActive) pushPickerModeToIframe(true)

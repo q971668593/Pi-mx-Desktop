@@ -63,6 +63,7 @@ import { useAdaptivePoll } from '@renderer/lib/use-adaptive-poll'
 import { onAppEvent } from '@renderer/lib/ipc-client'
 import {
   composerDraftContextKey,
+  hydrateTransientComposerDraft,
   readTransientComposerDraft,
   rememberTransientComposerDraft,
   readTransientComposerImages,
@@ -244,7 +245,24 @@ export function Composer() {
     setStagedImages(readTransientComposerImages(draftContextKey) ?? [])
     setPreviewImage(null)
     setEditorRevision((revision) => revision + 1)
+    // T7.7 崩溃恢复：内存无草稿时异步从 SQLite 补水合（同 key 迟响应作废）。
+    // 空草稿也照样跑——水合返回 false 时什么都不发生，成本一次 IPC。
+    let cancelled = false
+    void hydrateTransientComposerDraft(draftContextKey).then((restoredFromDisk) => {
+      if (!restoredFromDisk || cancelled || !editorRef.current) return
+      const hydrated = readTransientComposerDraft(draftContextKey)
+      if (!hydrated && !readTransientComposerImages(draftContextKey)) return
+      const target = editorRef.current
+      renderRichFromSegments(target, hydrated ?? [])
+      syncRichInputEmpty(target)
+      const serialised = serializeRichInput(target)
+      setText(serialised.displayText)
+      setAttachments(serialised.attachments)
+      setStagedImages(readTransientComposerImages(draftContextKey) ?? [])
+      setEditorRevision((revision) => revision + 1)
+    })
     return () => {
+      cancelled = true
       rememberTransientComposerDraft(draftContextKey, serializeRichInput(el).segments)
       rememberTransientComposerImages(draftContextKey, stagedImagesRef.current)
     }

@@ -1,10 +1,24 @@
 # pi-app 架构上下文（审计 / 重构用）
 
-### 决策记录：侧栏项目固定顺序（2026）
+### 2026-12-07 T9 抽包策略：薄壳渐进迁移，不一把梭
+
+session-ui 抽包分增量执行，每个增量独立可验收可回滚：
+
+1. **纯逻辑先行**：envelope/format/schema/protocol/chart-math/gantt-math/line-diff 零依赖零 React，先迁进 `packages/session-ui`，原位置留 re-export 薄壳——消费方无感，测试不动。
+2. **薄壳是过渡不是终态**：薄壳只许 re-export（契约测试守门，不许长新逻辑），全仓 import 迁移到 `@session-ui/` 后统一删壳。
+3. **边界用测试锁死**：`scripts/tests/session-ui-boundary.test.mjs` 禁包内 import electron/src/main/src/renderer/react（纯逻辑模块），违反即 CI 红。
+4. **fixture 回归先行于组件迁移**：组件未动，行模型快照先锁——迁移组件时有既有快照做行为见证。opencode 原则：fixture 只放数据，渲染逻辑永远在组件。
+5. **不抄 opencode 的部分**：33 包 monorepo + turbo 是反面教材（PLAN §6 已有结论）；我们只抽 session-ui 一个包，单包 npm 结构不变。
+
+## 决策记录：侧栏项目固定顺序（2026）
 
 侧栏项目列表默认按最近使用（MRU）排序：打开项目时 `configStore.addRecentProject` 把项目移到最前，且当前工作区始终置顶（`project-sidebar.tsx` 的 `diskPaths`）。新增配置项 `recentProjectsFixedOrder`（默认 `false`，保持 MRU 行为）：开启后 `nextRecentProjects` 不再移动已有项目（新项目追加到末尾），侧栏按存储顺序展示且当前项目不置顶（仅高亮）。纯函数：`src/main/recent-projects.ts`、`src/renderer/src/features/workspace/project-folder-order.ts`。设置页「最近项目」区开关直接写配置并派发 `pi-desktop:settings-changed` 事件通知侧栏即时重排。
 
 **闪烁根因（勿回退）**：`ui-store.setWorkspace` 曾把当前工作区 unshift 到 `recentProjects` 最前——固定模式下侧栏先跳顶，随后 `reloadSidebarSettings` 从主进程拉回真实顺序——先跳再弹回 = 每次切换可见闪烁。修复：`setWorkspace` 不再重排 `recentProjects`（侧栏顺序以主进程配置为唯一事实源；MRU 模式由 `projectFolderOrder` 的“当前置顶”规则兜底即时显示）。另：`reloadSidebarSettings` 在顺序无变化时保持数组引用稳定，避免固定模式下每次切换都触发整个侧栏重渲染。
+### 决策记录：T6 快照只做读取层，不重造存储（2026-12-07）
+
+pi-rewind 检查点 commit 已把整棵工作树 tree SHA 存进用户仓库对象库（`refs/pi-checkpoints/*`，commit message 含 `worktree-tree` 行）——**内容寻址天然成立**：tree SHA 相同 = 内容相同，diff 零成本短路。T6 快照对比只做只读读取 + 单文件受控回写（`src/main/snapshot-tree.ts`），pi-rewind 扩展本身一行未改。opencode 的独立 git dir + 专用 stage 机制**故意不抄**：在已用主仓库对象库的前提下再开一份 git dir 是重复存储 + 双重 GC 负担。restore 写工作区但不动 index/HEAD——用户随后用 git-workspace 决定 stage/commit/revert，快照层不越权做版本控制决策。
+
 ## 会话树交互术语（glossary）
 
 - **查看跳转（view-jump）**：单击会话树节点，时间线非破坏性定位到该节点对应的消息。历史未加载时先触发只读补拉，加载完成后再跳转；不改变会话叶子、不回退、不打断用户输入。
@@ -128,3 +142,35 @@ pi SDK 的 `AgentSession.setModel()` 会**双写**：会话模型（`agent.state
 - **进度由模型声明、主进程落盘**：注入文本约定回复末尾输出 `GOAL-PROGRESS: 1,3`（1 起算，`none` 表示无新增）；渲染层解析后走 `ipc:sessionGoal.markDone`，不做「文本里出现完成就自动打勾」的模糊推断，也不给模型直接改目标状态的能力。
 - **自动循环在渲染层、必须带刹车**：run 回到 idle 且还有未达成项才续一轮；连续 3 轮 `remaining` 不下降即停（另有 20 轮上限），跑着/刚按停/压缩中/扩展弹窗挡着输入时不续。刹车是纯函数 `decideGoalLoop`，`scripts/tests/session-goal-contract.test.mjs` 守住「3 轮」「走刹车表」「停下要提示」三条。
 - **不为改目标拉起 worker**：写入只在有活 worker 时补推，否则等下一次 `prompt.send`；`pushGoalBeforeTurn` 放在 `sendPrompt/steer/followUp` 上，远端宿主也吃到同一注入。
+
+## 修改审查结论（2026-12-08，T5-T11 交付物系统性复审）
+
+### 修复的真实缺陷（全部带回归测试）
+
+1. **二进制还原数据损坏（最高危）**：`restoreFileFromTree` 原走 utf-8 文本往返 + 截断容忍——
+   非 ASCII 字节被 U+FFFD 腐蚀、超 512KB 文件被静默截断写盘。修复：字节级 cat-file
+   （`gitExecBinary`，WSL 兼容）、`writeFileSync(bytes)`、文本预览用 NUL 启发式拒绝二进制。
+2. **主线程冻结**：snapshot IPC 全部走 `execFileSync`——大仓库 ls-tree/cat-file 冻结整个桌面 UI
+   长达秒级。修复：全链路异步化（`gitExecBinary` 异步版，runGitBinary 同步版已删）。
+3. **composer 草稿水合竞态**：hydrate 的 await 期间用户开打字，落盘旧草稿会覆盖新鲜输入。
+   修复：await 后二次检查内存是否已有值。
+4. **git-board 水合写穿竞态**：用户在水合途中写新值，legacy 写穿会覆盖。修复：cache 已有值跳过写穿。
+5. **kv key 分隔符注入**：`` 是复合键分隔符，IPC 层原不校验——错位解析 name/key。
+   修复：validate 拒绝。
+6. **sha256File 整块读内存**：数百 MB 安装包双倍占内存。修复：流式哈希。
+7. 杂项：installer launch 日志误标 "silent install"。
+
+### 验证后排除的疑似缺陷
+
+- kv 墓碑遮蔽：`unmarshal(null)` 先判 `json === null` 返回 undefined——语义本就正确，
+  所加回归测试在未改实现时即通过（防御性显式分支保留）。
+- 主题 hex 校验：zod regex 严格，无 CSS 注入面（font 字段为 null 不开放）。
+- write-behind 写交错：SQLite 写同步执行，commit/delete 之间无交错窗口——竞态不成立。
+
+### 接受的已知取舍（不视为缺陷）
+
+- 主进程 SQLite 写本身同步（better-sqlite3 本性）——flush 批量单行，量级微秒级。
+- write-behind 崩溃窗口（delay 内的未落盘写）——close() 兜底正常退出零丢失，崩溃场景属协议取舍。
+- restore 超大 blob（>512KB cat-file maxBuffer 报错）——显式报错非静默截断，行为正确。
+- snapshot IPC 允许任意 cwd——与本应用整体 IPC 信任模型一致（渲染进程受信）。
+

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "nightowl",
+  "name": "Night Owl",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f0f0f0",
+      "ink": "#403f53",
+      "accent": "#4876d6",
+      "contrast": 45,
+      "diffAdded": "#2aa298",
+      "diffRemoved": "#de3d3b"
+    },
+    "dark": {
+      "surface": "#011627",
+      "ink": "#d6deeb",
+      "accent": "#82aaff",
+      "contrast": 60,
+      "diffAdded": "#c5e478",
+      "diffRemoved": "#ef5350"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(4)",
+    "dark:syntax-overrides(5)"
+  ]
+}

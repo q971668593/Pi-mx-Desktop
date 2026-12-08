@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ensureGitBoardHydrated, gitBoardStorageGet, gitBoardStorageSet } from './git-board-storage'
 import { create } from 'zustand'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -90,7 +91,7 @@ export function GitBoardPanel() {
   const setMessage = (value: string | ((current: string) => string)) => updateCommitDraft(draftKey, (draft) => ({ ...draft, message: typeof value === 'function' ? value(draft.message) : value }))
   const [selectedPushRemote, setSelectedPushRemote] = useState('')
   const [promptOpen, setPromptOpen] = useState(false)
-  const [commitPrompt, setCommitPrompt] = useState(() => { try { return localStorage.getItem('pi-desktop:git-commit-prompt') || DEFAULT_COMMIT_PROMPT } catch { return DEFAULT_COMMIT_PROMPT } })
+  const [commitPrompt, setCommitPrompt] = useState(() => gitBoardStorageGet('pi-desktop:git-commit-prompt') || DEFAULT_COMMIT_PROMPT)
   const [promptDraft, setPromptDraft] = useState(commitPrompt)
   const [commitAction, setCommitAction] = useState<'stage-and-commit' | 'commit-and-push' | null>(null)
   const [commitComplete, setCommitComplete] = useState<'stage-and-commit' | 'commit-and-push' | null>(null)
@@ -133,14 +134,29 @@ export function GitBoardPanel() {
   const loadSequence = useRef(0)
 
   const changesViewKey = cwd ? workspacePathKey(cwd) : ''
-  const changeView = changeViewByWorkspace[changesViewKey] ?? (() => {
-    try { return localStorage.getItem(`pi-desktop:git-changes-view:${changesViewKey}`) === 'tree' ? 'tree' : 'list' }
-    catch { return 'list' }
-  })()
+  const changeView = changeViewByWorkspace[changesViewKey] ?? (gitBoardStorageGet(`pi-desktop:git-changes-view:${changesViewKey}`) === 'tree' ? 'tree' : 'list')
   const setChangeView = (view: ChangeView) => {
     setChangeViewByWorkspace((current) => ({ ...current, [changesViewKey]: view }))
-    try { localStorage.setItem(`pi-desktop:git-changes-view:${changesViewKey}`, view) } catch { /* storage is optional */ }
+    gitBoardStorageSet(`pi-desktop:git-changes-view:${changesViewKey}`, view)
   }
+
+  // T7.8：kv 水合——kv 值与本地不同步时回填 state（迁移层见 git-board-storage.ts）
+  useEffect(() => {
+    void ensureGitBoardHydrated('pi-desktop:git-commit-prompt').then((changed) => {
+      if (!changed) return
+      const value = gitBoardStorageGet('pi-desktop:git-commit-prompt')
+      if (value) setCommitPrompt(value)
+    })
+  }, [])
+  useEffect(() => {
+    if (!changesViewKey) return
+    const key = `pi-desktop:git-changes-view:${changesViewKey}`
+    void ensureGitBoardHydrated(key).then((changed) => {
+      if (!changed) return
+      const value = gitBoardStorageGet(key)
+      if (value === 'tree' || value === 'list') setChangeViewByWorkspace((current) => ({ ...current, [changesViewKey]: value }))
+    })
+  }, [changesViewKey])
 
   const withTimeout = <T,>(promise: Promise<T>, ms: number) => Promise.race([
     promise,
@@ -223,12 +239,14 @@ export function GitBoardPanel() {
     setSelectedPushRemote('')
     setQuery('')
     setAuthor('')
-    try {
-      const stored = localStorage.getItem(`pi-desktop:git-tab:${workspacePathKey(cwd)}`)
+    const applyStoredTab = (stored: string | null) => {
       if (REPOSITORY_TABS.includes(stored as RepositoryTab)) { setRepositoryTab(stored as RepositoryTab); setTab('advanced') }
       else if (stored === 'repository') setTab('advanced')
       else setTab(TABS.includes(stored as Tab) ? stored as Tab : 'changes')
-    } catch { setTab('changes') }
+    }
+    const tabStorageKey = `pi-desktop:git-tab:${workspacePathKey(cwd)}`
+    applyStoredTab(gitBoardStorageGet(tabStorageKey))
+    void ensureGitBoardHydrated(tabStorageKey).then((changed) => { if (changed) applyStoredTab(gitBoardStorageGet(tabStorageKey)) })
     void load(false, true)
     return () => { loadSequence.current += 1 }
   }, [cwd])
@@ -497,7 +515,7 @@ export function GitBoardPanel() {
           {refreshButton}
         </div>
       </div>
-      <div role="tablist" className="flex shrink-0 overflow-x-auto border-b border-border/50 bg-[var(--bg-1)]">{TABS.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item} className={cn('relative h-9 shrink-0 border-b-2 px-3 text-[12px] transition-colors', tab === item ? 'border-primary bg-[var(--bg-base)] font-medium text-foreground' : 'border-transparent text-foreground-secondary hover:bg-muted hover:text-foreground')} onClick={() => { setTab(item); try { localStorage.setItem(`pi-desktop:git-tab:${workspacePathKey(cwd)}`, item) } catch { void 0 } }}>{t(`common:gitBoard.${item}`)}</button>)}</div>
+      <div role="tablist" className="flex shrink-0 overflow-x-auto border-b border-border/50 bg-[var(--bg-1)]">{TABS.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item} className={cn('relative h-9 shrink-0 border-b-2 px-3 text-[12px] transition-colors', tab === item ? 'border-primary bg-[var(--bg-base)] font-medium text-foreground' : 'border-transparent text-foreground-secondary hover:bg-muted hover:text-foreground')} onClick={() => { setTab(item); gitBoardStorageSet(`pi-desktop:git-tab:${workspacePathKey(cwd)}`, item) }}>{t(`common:gitBoard.${item}`)}</button>)}</div>
       <div className="min-h-0 flex-1 overflow-auto p-2" aria-hidden={tab !== 'changes'}>
         {tab === 'changes'
           ? [0, 1, 2, 3, 4].map((index) => <div key={index} className="mb-1.5 h-7 animate-pulse rounded bg-muted" />)
@@ -722,7 +740,7 @@ export function GitBoardPanel() {
             )}
         </div>
       )}
-      <div role="tablist" className="flex shrink-0 overflow-x-auto border-b border-border/50 bg-[var(--bg-1)]">{TABS.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item} className={cn('relative h-9 shrink-0 border-b-2 px-3 text-[12px] transition-colors', tab === item ? 'border-primary bg-[var(--bg-base)] font-medium text-foreground' : 'border-transparent text-foreground-secondary hover:bg-muted hover:text-foreground')} onClick={() => { setTab(item); try { localStorage.setItem(`pi-desktop:git-tab:${workspacePathKey(cwd)}`, item) } catch { void 0 } }}>{t(`common:gitBoard.${item}`)}{item === 'changes' && visibleChanges.length ? <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px]">{visibleChanges.length}</span> : null}</button>)}</div>
+      <div role="tablist" className="flex shrink-0 overflow-x-auto border-b border-border/50 bg-[var(--bg-1)]">{TABS.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item} className={cn('relative h-9 shrink-0 border-b-2 px-3 text-[12px] transition-colors', tab === item ? 'border-primary bg-[var(--bg-base)] font-medium text-foreground' : 'border-transparent text-foreground-secondary hover:bg-muted hover:text-foreground')} onClick={() => { setTab(item); gitBoardStorageSet(`pi-desktop:git-tab:${workspacePathKey(cwd)}`, item) }}>{t(`common:gitBoard.${item}`)}{item === 'changes' && visibleChanges.length ? <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px]">{visibleChanges.length}</span> : null}</button>)}</div>
       {tab === 'advanced' && <div role="tablist" aria-label={t('common:gitBoard.advanced')} className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/50 px-2 py-1">{REPOSITORY_TABS.map((item) => <button key={item} type="button" role="tab" aria-selected={repositoryTab === item} className={cn('shrink-0 rounded px-2 py-1 text-[12px]', repositoryTab === item ? 'bg-muted font-medium text-foreground' : 'text-foreground-secondary hover:bg-muted')} onClick={() => setRepositoryTab(item)}>{t(`common:gitBoard.${item}`)}</button>)}</div>}
       {tab === 'changes' && !data.status.upstream && !data.remotes.length ? <p className="border-b border-border/40 px-3 py-2 text-[11px] text-foreground-tertiary">{t('common:gitBoard.addRemoteBeforePush')}</p> : null}
       {restError ? <div className="flex shrink-0 items-center gap-2 border-b border-border/40 px-3 py-1.5 text-[11px] text-destructive"><span className="min-w-0 flex-1 truncate">{restError}</span><button type="button" className="shrink-0 rounded border px-2 py-0.5 text-foreground-secondary hover:bg-muted" onClick={() => void load(false)}>{t('common:gitBoard.refresh')}</button></div> : null}
@@ -841,7 +859,7 @@ export function GitBoardPanel() {
         [t('common:gitBoard.resetHard'), () => ask(t('common:gitBoard.resetHard'), menu.commit.subject, () => run('gitBoard.reset', { hash: menu.commit.hash, mode: 'hard' }))],
         [t('common:gitBoard.copy'), () => navigator.clipboard.writeText(menu.commit.hash)],
       ].map(([label, action]) => <button key={String(label)} type="button" className="block w-full rounded px-2 py-1 text-left hover:bg-muted" onClick={() => { setMenu(null); void (action as () => unknown)() }}>{String(label)}</button>)}</div>}
-      {promptOpen && createPortal(<div role="dialog" aria-modal="true" aria-label={t('common:gitBoard.promptSettings')} className="fixed inset-0 z-[800] flex items-center justify-center bg-black/40 p-4" onPointerDown={(event) => { if (event.target === event.currentTarget) setPromptOpen(false) }} onKeyDown={(event) => { if (event.key === 'Escape') setPromptOpen(false) }}><div className="w-full max-w-lg rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-xl"><h2 className="mb-2 font-semibold">{t('common:gitBoard.promptSettings')}</h2><textarea autoFocus value={promptDraft} onChange={(event) => setPromptDraft(event.target.value)} maxLength={8000} className="h-40 w-full resize-y rounded border bg-transparent p-2 text-[12px]" /><div className="mt-3 flex gap-2"><button type="button" className="rounded border px-3 py-1.5 text-[12px]" onClick={() => setPromptDraft(DEFAULT_COMMIT_PROMPT)}>{t('common:gitBoard.promptReset')}</button><button type="button" className="ml-auto rounded px-3 py-1.5 text-[12px] hover:bg-muted" onClick={() => setPromptOpen(false)}>{t('common:cancel')}</button><button type="button" className="rounded bg-primary px-3 py-1.5 text-[12px] text-primary-foreground" onClick={() => { const value = promptDraft.trim() || DEFAULT_COMMIT_PROMPT; setCommitPrompt(value); try { localStorage.setItem('pi-desktop:git-commit-prompt', value) } catch { void 0 }; setPromptOpen(false) }}>{t('common:gitBoard.promptSave')}</button></div></div></div>, document.body)}
+      {promptOpen && createPortal(<div role="dialog" aria-modal="true" aria-label={t('common:gitBoard.promptSettings')} className="fixed inset-0 z-[800] flex items-center justify-center bg-black/40 p-4" onPointerDown={(event) => { if (event.target === event.currentTarget) setPromptOpen(false) }} onKeyDown={(event) => { if (event.key === 'Escape') setPromptOpen(false) }}><div className="w-full max-w-lg rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-xl"><h2 className="mb-2 font-semibold">{t('common:gitBoard.promptSettings')}</h2><textarea autoFocus value={promptDraft} onChange={(event) => setPromptDraft(event.target.value)} maxLength={8000} className="h-40 w-full resize-y rounded border bg-transparent p-2 text-[12px]" /><div className="mt-3 flex gap-2"><button type="button" className="rounded border px-3 py-1.5 text-[12px]" onClick={() => setPromptDraft(DEFAULT_COMMIT_PROMPT)}>{t('common:gitBoard.promptReset')}</button><button type="button" className="ml-auto rounded px-3 py-1.5 text-[12px] hover:bg-muted" onClick={() => setPromptOpen(false)}>{t('common:cancel')}</button><button type="button" className="rounded bg-primary px-3 py-1.5 text-[12px] text-primary-foreground" onClick={() => { const value = promptDraft.trim() || DEFAULT_COMMIT_PROMPT; setCommitPrompt(value); gitBoardStorageSet('pi-desktop:git-commit-prompt', value); setPromptOpen(false) }}>{t('common:gitBoard.promptSave')}</button></div></div></div>, document.body)}
       <ConfirmDialog open={!!confirm} title={confirm?.title || ''}  message={confirm?.message || ''}  destructive onConfirm={() => void confirm?.run()} onCancel={() => setConfirm(null)} />
       {branchPickerOpen && data.status.branch ? (
         <BranchPickerPopover

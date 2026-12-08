@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GitFork, Loader2, RefreshCw, Search, Target, X } from '@renderer/components/icons'
+import { GitFork, History, Loader2, RefreshCw, Search, Target, X } from '@renderer/components/icons'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { navigateSessionToEntry } from '@renderer/lib/session-rewind'
 import { requestTimelineViewEntry } from '@renderer/features/timeline/timeline-view-jump'
@@ -20,6 +20,7 @@ import {
   type TreeFilterMode,
 } from '@renderer/features/rewind/session-tree-list'
 import { SessionTreeMindMap } from './session-tree-mind-map'
+import { SnapshotCompareOverlay } from './snapshot-compare-overlay'
 import { cn } from '@renderer/lib/utils'
 
 const EMPTY_SET: ReadonlySet<string> = new Set()
@@ -72,6 +73,7 @@ export function TreePanel() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [foldedIds, setFoldedIds] = useState<Set<string>>(() => new Set())
   const [viewMode, setViewMode] = useState<TreeViewMode>('cards')
+  const [compareOpen, setCompareOpen] = useState(false)
   const prevRunStatusRef = useRef(runStatus)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pendingLocateRef = useRef(false)
@@ -333,6 +335,16 @@ export function TreePanel() {
         )}
         <button
           type="button"
+          className="chrome-icon-btn shrink-0 rounded-md p-1.5"
+          title={t('timeline:snapshotCompareButton')}
+          aria-label={t('timeline:snapshotCompareButton')}
+          onClick={() => setCompareOpen(true)}
+          disabled={!sessionFile}
+        >
+          <History className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
           className="tree-panel-refresh chrome-icon-btn shrink-0 rounded-md p-1.5"
           title={t('common:refresh')}
           aria-label={t('common:refresh')}
@@ -495,6 +507,7 @@ export function TreePanel() {
           )}
         </div>
       )}
+      <SnapshotCompareOverlay open={compareOpen} onClose={() => setCompareOpen(false)} />
     </div>
   )
 }

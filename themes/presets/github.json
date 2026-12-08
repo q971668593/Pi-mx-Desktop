@@ -1,0 +1,24 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "github",
+  "name": "GitHub",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ffffff",
+      "ink": "#24292f",
+      "accent": "#0969da",
+      "contrast": 45
+    },
+    "dark": {
+      "surface": "#0d1117",
+      "ink": "#c9d1d9",
+      "accent": "#58a6ff",
+      "contrast": 60
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

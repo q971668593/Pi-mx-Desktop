@@ -1,0 +1,30 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "matrix",
+  "name": "Matrix",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#eef3ea",
+      "ink": "#203022",
+      "accent": "#1cc24b",
+      "contrast": 45,
+      "diffAdded": "#5dac7e",
+      "diffRemoved": "#d53a3a"
+    },
+    "dark": {
+      "surface": "#0a0e0a",
+      "ink": "#62ff94",
+      "accent": "#2eff6a",
+      "contrast": 60,
+      "diffAdded": "#77ffaf",
+      "diffRemoved": "#ff7171"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "light:v2-overrides",
+    "dark:syntax-overrides(11)",
+    "dark:v2-overrides"
+  ]
+}

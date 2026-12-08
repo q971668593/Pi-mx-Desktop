@@ -22,6 +22,13 @@ import {
   registerCanvasMediaPath,
   revokeCanvasMediaToken,
 } from '../../canvas/media-protocol'
+import {
+  clearAllCanvasPreviewContents,
+  registerCanvasPreviewContent,
+  revokeCanvasPreviewContent,
+  updateCanvasPreviewContent,
+  MAX_PREVIEW_BYTES,
+} from '../../canvas/preview-store'
 import { getMainWindow } from '../../window'
 
 const toolResponseSchema = z.object({
@@ -94,6 +101,19 @@ const mediaRevokeSchema = z.object({
   token: z.string().min(1).max(128),
 })
 
+const previewRegisterSchema = z.object({
+  html: z.string().min(1).max(MAX_PREVIEW_BYTES),
+})
+
+const previewUpdateSchema = z.object({
+  token: z.string().min(1).max(128),
+  html: z.string().min(1).max(MAX_PREVIEW_BYTES),
+})
+
+const previewRevokeSchema = z.object({
+  token: z.string().min(1).max(128),
+})
+
 const adbEmptySchema = z.object({}).optional()
 
 const adbStartStreamSchema = z.object({
@@ -146,6 +166,7 @@ export function registerCanvasHandlers(): void {
       stopAllAdbStreams()
       unwatchAllCanvasFiles()
       clearAllCanvasMediaGrants()
+      clearAllCanvasPreviewContents()
     })
   }
 
@@ -232,6 +253,20 @@ export function registerCanvasHandlers(): void {
 
   registerHandlerWithSchema('ipc:canvas.media.revoke', mediaRevokeSchema, async (req) => {
     return { ok: revokeCanvasMediaToken(req.token) }
+  })
+
+  registerHandlerWithSchema('ipc:canvas.preview.register', previewRegisterSchema, async (req) => {
+    return { ok: true, ...registerCanvasPreviewContent(req.html) }
+  })
+
+  registerHandlerWithSchema('ipc:canvas.preview.update', previewUpdateSchema, async (req) => {
+    const updated = updateCanvasPreviewContent(req.token, req.html)
+    if (!updated) return { ok: false as const, error: 'preview_not_found' }
+    return { ok: true as const, token: req.token, ...updated }
+  })
+
+  registerHandlerWithSchema('ipc:canvas.preview.revoke', previewRevokeSchema, async (req) => {
+    return { ok: revokeCanvasPreviewContent(req.token) }
   })
 
   registerHandlerWithSchema('ipc:canvas.adb.listDevices', adbEmptySchema, async () => {

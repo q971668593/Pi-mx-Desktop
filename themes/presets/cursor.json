@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "cursor",
+  "name": "Cursor",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#fcfcfc",
+      "ink": "#141414",
+      "accent": "#6f9ba6",
+      "contrast": 45,
+      "diffAdded": "#55a583",
+      "diffRemoved": "#e75e78"
+    },
+    "dark": {
+      "surface": "#181818",
+      "ink": "#e4e4e4",
+      "accent": "#88c0d0",
+      "contrast": 60,
+      "diffAdded": "#70b489",
+      "diffRemoved": "#fc6b83"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

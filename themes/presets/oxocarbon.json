@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "oxocarbon",
+  "name": "Oxocarbon",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ffffff",
+      "ink": "#161616",
+      "accent": "#0f62fe",
+      "contrast": 45,
+      "diffAdded": "#198038",
+      "diffRemoved": "#c81e6b"
+    },
+    "dark": {
+      "surface": "#161616",
+      "ink": "#f2f4f8",
+      "accent": "#33b1ff",
+      "contrast": 60,
+      "diffAdded": "#42be65",
+      "diffRemoved": "#ee5396"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

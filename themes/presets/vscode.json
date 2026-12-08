@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "vscode",
+  "name": "VS Code",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#ffffff",
+      "ink": "#1f1f1f",
+      "accent": "#005fb8",
+      "contrast": 45,
+      "diffAdded": "#1a7f37",
+      "diffRemoved": "#d1242f"
+    },
+    "dark": {
+      "surface": "#1f1f1f",
+      "ink": "#cccccc",
+      "accent": "#0078d4",
+      "contrast": 60,
+      "diffAdded": "#2ea043",
+      "diffRemoved": "#f14c4c"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(9)",
+    "dark:syntax-overrides(9)"
+  ]
+}

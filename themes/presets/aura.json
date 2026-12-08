@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "aura",
+  "name": "Aura",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f5f0ff",
+      "ink": "#2d2640",
+      "accent": "#a277ff",
+      "contrast": 45,
+      "diffAdded": "#b3e6cc",
+      "diffRemoved": "#f5b3b3"
+    },
+    "dark": {
+      "surface": "#15141b",
+      "ink": "#edecee",
+      "accent": "#a277ff",
+      "contrast": 60,
+      "diffAdded": "#61ffca",
+      "diffRemoved": "#ff6767"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(7)",
+    "dark:syntax-overrides(7)"
+  ]
+}

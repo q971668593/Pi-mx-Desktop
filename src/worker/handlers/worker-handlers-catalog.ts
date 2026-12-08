@@ -20,7 +20,7 @@ export async function handleReloadmodels(msg: WorkerIncomingMessage, reply: Work
             reply({ type: 'error', error: 'MODEL_RUNTIME_NOT_READY' })
             return
           }
-          await st.modelRuntime.refresh()
+          await st.modelRuntime.refresh({ allowNetwork: true, force: true })
           reply({ type: 'reloadModels-done', ok: true })
         } catch (e: unknown) {
           reply({ type: 'error', error: `reloadModels failed: ${errorMessage(e)}` })

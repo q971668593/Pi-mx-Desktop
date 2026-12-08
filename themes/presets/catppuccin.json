@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "catppuccin",
+  "name": "Catppuccin",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#eff1f5",
+      "ink": "#4c4f69",
+      "accent": "#7287fd",
+      "contrast": 45,
+      "diffAdded": "#40a02b",
+      "diffRemoved": "#d20f39"
+    },
+    "dark": {
+      "surface": "#1e1e2e",
+      "ink": "#cdd6f4",
+      "accent": "#b4befe",
+      "contrast": 60,
+      "diffAdded": "#94e2d5",
+      "diffRemoved": "#f38ba8"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(4)",
+    "dark:syntax-overrides(4)"
+  ]
+}

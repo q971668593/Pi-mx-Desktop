@@ -1,0 +1,28 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "amoled",
+  "name": "AMOLED",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f0f0f0",
+      "ink": "#0a0a0a",
+      "accent": "#6200ff",
+      "contrast": 45,
+      "diffAdded": "#00e676",
+      "diffRemoved": "#ff1744"
+    },
+    "dark": {
+      "surface": "#000000",
+      "ink": "#ffffff",
+      "accent": "#b388ff",
+      "contrast": 60,
+      "diffAdded": "#00ff88",
+      "diffRemoved": "#ff1744"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(6)",
+    "dark:syntax-overrides(6)"
+  ]
+}

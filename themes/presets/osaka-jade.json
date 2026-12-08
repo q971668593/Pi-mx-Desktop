@@ -1,0 +1,26 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "osaka-jade",
+  "name": "Osaka Jade",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#F6F5DD",
+      "ink": "#111c18",
+      "accent": "#1faa90",
+      "contrast": 45
+    },
+    "dark": {
+      "surface": "#111c18",
+      "ink": "#C1C497",
+      "accent": "#2DD5B7",
+      "contrast": 60,
+      "diffAdded": "#63b07a",
+      "diffRemoved": "#db9f9c"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "dark:syntax-overrides(11)"
+  ]
+}

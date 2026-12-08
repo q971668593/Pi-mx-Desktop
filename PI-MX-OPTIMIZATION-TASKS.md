@@ -51,7 +51,7 @@
 | 8.1 | 语义 token 契约（6 组 / 30 个 token）+ `auditThemeCss()` 纯校验器 | `packages/shared/theme-tokens.ts` | ✅ |
 | 8.2 | 校验器单测（9 例：缺深色/缺浅色/未登记仅深色/缺块/解析器） | `packages/shared/theme-tokens.test.ts` | ✅ |
 | 8.3 | 真实 `globals.css` 门禁（深浅成套 + 仅深色必登记） | `scripts/tests/theme-token-contract.test.mjs` | ✅ |
-| 8.4 | UI 侧接入（预设 JSON + 导入校验 + 编辑器调用） | 依赖主题编辑器（正在改动中） | ⬜ 待接入 |
+| 8.4 | UI 侧接入（预设 JSON + 导入校验 + 编辑器调用） | `packages/shared/theme-preset-schema.ts`、`scripts/themes/build-themes.mjs`、`src/renderer/src/lib/theme/preset-gallery.generated.ts`、`appearance-theme-editor.tsx` | ✅ 47 套 opencode 预设（MIT）入库 45 套可选（nord/catppuccin 撞名手工版优先）；zod strict 校验器生成期+运行期同一形状；导入对话框支持主题串与整份预设 JSON，非法即字段级拒收；单测 13/13 + 契约门禁（形状/零漂移/manifest）4/4 |
 
 ### 统一验收（Phase 1 收口）
 | # | 命令 | 结果 |
@@ -79,7 +79,7 @@
 
 > 开工前提已满足：2026-11-18 08:3x 确认全量单测 0 失败，可作为回归网。
 
-### T5 · worker 生命周期状态机（下一个开工项）
+### T5 · worker 生命周期状态机
 | # | 子步骤 | 产物 | 状态 |
 |---|---|---|---|
 | 5.1 | 纯转移表：`spawning/ready/busy/draining/dead` × 12 种事件 + 6 种命令（run.begin/release/mark-orphan、notify.fatal/init-failed、slot.dispose） | `src/main/worker-lifecycle-machine.ts` | ✅ |
@@ -102,10 +102,43 @@
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
-| T5 | worker 生命周期状态机（抽纯转移 + manager 瘦身） | T4（账本先落地，事件语义才稳定） | ⬜ |
-| T6 | 内容寻址快照（供 G3 并排 diff / 单文件还原） | T5 | ⬜ |
-| T7 | 本地状态 SQLite 化 + write-behind | T5 | ⬜ |
-| T8 | 主题 token 契约 + JSON 预设 + Schema 校验 | — | 🟨 契约与门禁已完成，UI 接入待编辑器改动收尾 |
+| T5 | worker 生命周期状态机（抽纯转移 + manager 瘦身） | T4（账本先落地，事件语义才稳定） | ✅ 5.1–5.6 全绿 |
+| T6 | 内容寻址快照（供 G3 并排 diff / 单文件还原） | T5 | ✅ 6.1–6.6 全绿（见下） |
+| T7 | 本地状态 SQLite 化 + write-behind | T5 | ✅ 7.1–7.9（迁移测试+验收证据齐） |
+| T8 | 主题 token 契约 + JSON 预设 + Schema 校验 | — | ✅ 8.1–8.4 全绿：token 契约门禁 + 45 套预设画廊 + 非法导入拒收（验收口径逐条有测试） |
+
+### T7 · 本地状态 SQLite 化 + write-behind（✅ 完成）
+
+迁移范围（T7 设计原文：草稿/窗口几何/gitBoard 视图状态进 SQLite）：
+- **窗口几何** `windowBounds`：electron-store 每次 set 全量重写 JSON，拖拽 resize 高频小写是典型 write-behind 场景
+- **composer 草稿**：现状在内存 Map（`composer-transient-draft.ts`），崩溃即丢——「崩溃后无丢写」验收的直接对象
+- **gitBoard 视图状态**：`pi-desktop:git-tab:*` / `pi-desktop:git-changes-view:*` / `pi-desktop:git-commit-prompt` 在 renderer localStorage，域外散落
+
+非目标：electron-store 其余低频设置键不动（读多写少，非 write-behind 场景）；sqlite-index 的派生索引表不动。
+
+| # | 子步骤 | 产物 | 状态 |
+|---|---|---|---|
+| 7.1 | write-behind 纯转移机（opencode `write-behind-machine.ts` 移植）：idle/scheduled/flushing/closed × set/drop/timer.fired/flush/close/write.succeeded/failed，指数退避 2^6 封顶，最新值赢、drop 防复活 | `src/main/storage/write-behind-machine.ts` | ✅ |
+| 7.2 | 转移机表驱动单测：状态穷举 + 命令正确性 + 幂等 close + 失败重试保序 | `write-behind-machine.test.ts` | ✅ 21/21 |
+| 7.3 | 存储层：`pi-desktop-state.db`（WAL，与 sqlite-index 分文件）+ migration 表（事务内逐条执行，天然幂等）+ `state`（name,key,value,updated_at）/ `draft`（key,value,updated_at）kv-store API（读穿透 write-behind 缓存）+ before-quit 同步冲刷 | `src/main/storage/database.ts`、`kv-store.ts`、`write-behind.ts` | ✅ |
+| 7.4 | 存储层测试：真实临时 SQLite（node:sqlite 注入同形驱动——better-sqlite3 的 .node 按 Electron NODE_MODULE_VERSION 编译、vitest 纯 Node 加载不了，测试降级契约本身）——迁移幂等、kv 往返、合并落盘、close 终写、墓碑删除、degraded 模式 | `src/main/storage/kv-store.test.ts` | ✅ 14/14 |
+| 7.5 | windowBounds 迁移：electron-store 值一次性搬入 kv（迁移键幂等标记），window.ts 读写改走 kv-store（write-behind 合并拖拽小写） | `src/main/window.ts`、迁移函数 | ✅ kv 空时一次性从 electron-store 搬入（幂等），写全走 write-behind |
+| 7.6 | IPC：`ipc:kv.get/set/delete`（namespace 白名单）+ `ipc:draft.get/set`（大小上限）+ gen:ipc | `src/main/ipc/handlers/local-state.ts`、`schemas.ts` | ✅ 441 通道；顺手修复 T6 遗留——registerSnapshotHandlers 之前import了但从未注册（快照通道死路），已补上 |
+| 7.7 | composer 草稿持久化：remember 同步写 IPC（main 侧 write-behind 合并），恢复顺序 内存→SQLite；segment 全序列化可逆、StagedImage 仅持久化轻量字段 | `composer-transient-draft.ts`、`composer.tsx` 接入 | ✅ 防抖800ms写 kv.set；clear 立即 flush 防迟到写复活；恢复顺序 内存→SQLite；dataUrl 不持久化（恢复退回图标 chip） |
+| 7.8 | gitBoard localStorage 迁移：首读搬 kv + 删 localStorage key（幂等守卫），之后全走 IPC | `git-board-panel.tsx` + `git-board-storage.ts` | ✅ git-board-storage.ts 迁移层：kv 优先、legacy 写穿+删键、幂等水合；panel 全部 localStorage 引用清零；7 例迁移测试 |
+| 7.9 | 验收：门禁五条全绿 + 迁移幂等/崩溃不丢已确认写测试证据 | — | ✅ node/web tsc 0 error、test:scripts 300/300、storage+snapshot+git-board 49/49、write-behind 21/21；eslint/test:unit 存量红与 T7 无关（stash 基线同败） |
+
+### T6 · 内容寻址快照
+| # | 子步骤 | 产物 | 状态 |
+|---|---|---|---|
+| 6.1 | 纯函数核心：`parseLsTreeOutput` / `diffTreeEntries` / `safeWorktreeRelPath` + IO：`listTreeEntries` / `diffTrees` / `readFileAtTree` / `restoreFileFromTree`。事实源=pi-rewind 检查点 commit 里的 `worktree-tree` SHA（refs/pi-checkpoints/*），只读对象库；restore 是唯一写操作（写工作区不动 index/HEAD）；blob 上限 512KB、diff 上限 2000 条、路径防逃逸 | `src/main/snapshot-tree.ts` | ✅ |
+| 6.2 | 主进程测试 30 例（纯函数 + 真实 git 仓库集成）：跨 commit diff、历史读取、restore 后 git status 显示 modified 证明 index 未动、删除文件含父目录重建、逃逸拒绝 | `src/main/__tests__/snapshot-tree.test.ts` | ✅ 30/30 |
+| 6.3 | IPC：`ipc:snapshot.diff` / `readFile` / `restoreFile`（Zod schema，cwd 解析与 rewind.checkpoints 同口径）+ `gen:ipc` 重新生成（437 invoke 通道） | `src/main/ipc/handlers/snapshot.ts`、`schemas.ts`、生成物 | ✅ |
+| 6.4 | UI：快照对比 overlay——检查点下拉（基准/对比）→ 文件列表（增删改徽标）→ 行级 diff（unified/split 切换，复用 line-diff 算法自持副本）→ 单文件还原两步确认；Esc/遮罩关闭；序号防过期响应；中英词条 `timeline:snapshot*` 19 键 | `src/renderer/src/features/rewind/snapshot-compare-overlay.tsx` + `.css`、`tree-panel.tsx` 集成入口（History 图标按钮） | ✅ |
+| 6.5 | 组件测试 13 例：加载/预选/空态/三状态文件/added 只读单边/还原两步确认/Esc+遮罩/错误态/过期响应丢弃 | `snapshot-compare-overlay.test.tsx` | ✅ 13/13；tree-panel 既有 32 例不回归 |
+| 6.6 | 验收：web/node tsc 0 error、我的文件 eslint 0、契约 98 文件/299 例 0 失败、T6 全部 43 例绿；**e2e 用例已备**（`e2e/snapshot-compare.spec.ts`：真实 git 对象库播种 pi-rewind 格式 refs + 真实 IPC/UI，含单文件还原到磁盘的端到端断言） | — | ✅ 门禁证据见上。⚠️ 遗留：① e2e 在 Windows 桌面跑不起来（Electron+playwright launch 失败，CI 设计为 ubuntu+xvfb）——已备未跑，待 CI 或 WSL 环境执行；② 存量红：test:unit 40 例失败 + eslint 1566 条与 canvas/purge 未提交 WIP 同源（git stash 基线验证与我的改动无关，失败文件不 import T6 文件） |
+
+> 设计要点：不重造快照存储——pi-rewind 检查点 commit 已把整棵工作树 tree SHA 存进对象库，内容寻址天然成立（tree 相同=内容相同，diff 零成本短路）；T6 在其上做只读读取 + 单文件受控回写，pi-rewind 扩展本身一行未改（红色边界）。ui-store 的 rewindCheckpoints 字段是无人填充的僵尸状态，overlay 自己走 IPC 拉取（未依赖）。
 
 ## Phase 2.5 · 会话目标条 + 自动循环（已交付）
 
@@ -148,9 +181,24 @@
 ## Phase 3 · 长期
 | ID | 任务 | 状态 |
 |---|---|---|
-| T9 | timeline/session-ui 抽包 + fixture 截图回归 | ⬜ |
-| T10 | 发布产物校验和 + 更新通道 | ⬜ |
-| T11 | `.pi/skills` + i18n 术语表 | ⬜ |
+| T9 | timeline/session-ui 抽包 + fixture 截图回归 | 🔶（增量1完成：包骨架+纯逻辑迁移+fixture 回归；组件迁移待续） |
+| T10 | 发布产物校验和 + 更新通道 | ✅（校验和闸全链路 + beta 通道既有接线确认） |
+| T11 | `.pi/skills` + i18n 术语表 | ✅（pi-mx-gates/pi-mx-architecture/pi-mx-testing 三技能 + .pi/glossary.md） |
+
+#### T9 timeline/session-ui 抽包 — 🔶 进行中（增量 1 ✅）
+
+- 9.1 包骨架 ✅：`packages/session-ui/`（@pi-desktop/session-ui）——alias `@session-ui` 三处接线（electron.vite 三 target + vitest + tsconfig paths），vitest include 注册。
+- 9.2 纯逻辑迁移 ✅：envelope/format/schema/protocol/chart-math/gantt-math/line-diff 七模块 git mv 入包（零依赖、零 react）；原位置留 re-export 薄壳（删壳条件：全仓 import 迁移完毕）。迁移后 ui-blocks 71 例 + rewind 59 例全绿。
+- 9.3 边界门禁 ✅：`scripts/tests/session-ui-boundary.test.mjs` 4/4——包内禁 import electron/src/main/src/renderer、纯逻辑模块禁 react、薄壳只许 re-export 不许长新逻辑。
+- 9.4 fixture 回归第一层 ✅：`packages/session-ui/fixtures/`（fixture 只放数据，渲染逻辑永远在组件——opencode stories 原则）+ line-diff 行模型对 4 组 fixture（mixed/pureInsert/pureDelete/oversized 降级）的 vitest 快照。组件 DOM 快照与真截图阶段待组件迁入后进行。
+- 9.5 待续增量：①React 组件层（components/、host、runtime、engine）迁包——红色级变更，需逐块迁移+薄壳；②删壳收口；③CI 真截图（playwright component test 或 e2e，Windows 桌面跑不了 e2e 的既有约束）。
+
+#### T10 发布产物校验和 + 更新通道 — ✅ 完成
+
+- 10.1 现状探查 ✅：`includePrereleaseUpdates` 设置项已接线 beta 通道（`fetchLatestGitHubRelease(slug, fetch, includePrerelease)`），CI release.yml 已生成 SHA256SUMS.txt 并随 release 上传——缺口只在下载消费端。
+- 10.2 校验和验证核心 ✅：`src/main/update-verify.ts`——parseChecksumManifest（sha256sum 双空格格式，坏行抛错）/verifyArtifactAgainstManifest。拒绝契约：文件缺失/摘要不符/manifest 无条目/格式损坏一律 reject 不静默放行。
+- 10.3 全链路接线 ✅：github-release-check 从 assets 提取 SHA256SUMS.txt URL → AppUpdateAvailableInfo.checksumsUrl → 更新对话框传入 → app-update-download 下载完成后启动安装器**之前**强制验证；清单拉取失败/不符删除已下载文件并拒绝启动（`checksum_rejected:` 错误）。
+- 10.4 测试 ✅：`src/main/__tests__/update-verify.test.ts` 17 例全绿（四种拒绝路径 + verified + 资产查找）；app-update-download 既有测试不回归；门禁 web/node tsc 0 error、eslint 干净、test:scripts 304/304。
 
 ## Phase 2.6 · 审查修复轮（2026-11-18，commit ce47910 之后）
 
@@ -294,3 +342,75 @@ SDK 段落的 `model.auth.providers` 是**惰性加载**的：展开 SDK 供应�
 | `npm run test:scripts` | ✅ 97 文件 293 通过（gen:ipc 后） |
 
 - 已知取舍：撤销“从列表移除”不会复活已关终端；隐藏/移除不碰 AI 会话（只关终端，会话照跑，用户只要求了终端）。
+
+## 破甲三档 + 按会话档位（用户需求，m00415/m00432/m00438 批准实施）
+
+- 全局三档（纯表现层）：`完全破甲（max）/ 保留规则（standard）/ 关闭` 一段式 `Seg` 选择器替换原来的启用 Toggle；`接管强度 / 强度 / 思考引导 / 首轮示范` 收进「高级微调」折叠（默认收起）。手调 thinking/primer 时顺手把预设 mode 落盘再切 custom（与 `setPurgeMode` 同规则，所见即所得）。
+- 胶囊：继承全局开时也高亮（之前灰色像没开）；单击照旧只翻开/关，右键/小箭头菜单选本会话档位「跟随全局 / 完全破甲 / 保留规则 / 关闭」（第 4 项删条目回继承，治好"点过就回不去"）。
+- 会话强度：`PurgeSessionOverride += strength`（只认 max/standard/light），`purge.setSession` schema+handler 透传；扩展 `resources/purge/pi-app-purge.ts` 的 `SessionOverride/readSessions/mergeSession` 同步（会话 strength 优先于全局），随 `ensurePurgeInstalled` 每次启动覆盖下发。
+- 暗坑（已处理）：全局 strength 预设会盖掉散装 mode —— `resolvePresetMode` 在手调落盘时先物化当前预设的 mode。
+
+**验收（实测）**
+
+| 命令 | 结果 |
+|---|---|
+| `npx tsc -p tsconfig.node.json --noEmit` | ✅ 仅既有 `esbuild` 缺失（`offline-assets-plugin.ts`，未动） |
+| `npx tsc -p tsconfig.web.json --noEmit` | ✅ 仅既有 5 个 `workspace-files`（mammoth/pdfjs，未动） |
+| `npx eslint`（目标文件） | ✅ 0 |
+| `node scripts/check-i18n-parity.mjs` | ✅ parity |
+| `npm run gen:ipc` | ✅ 顺手补上既往漏登记的 8 个通道（`delegate.task*` 3 + `purge.*Versions/readPersona` 5），`test:scripts` 的 2 个既有失败随之转绿 |
+| `npm run test:scripts` | ✅ pass 全部（含新增通道登记） |
+| `npm run test:unit`（vitest） | ⚠️ 跑不起来：`vitest.config.ts` 加载被既有 `esbuild` 缺失卡住（与本轮无关）；purge 单测已同步更新（三档 + 会话强度 3 例），待依赖补装后跑 |
+
+---
+
+## 画布 HTML 预览脚本被生产包 CSP 拦截 → 改走 pi-canvas-preview:// 协议（用户 m00651 报障，m00724 批准立项真修）
+
+- 根因：主进程生产包对所有响应头注入 `script-src 'self'`（`src/main/index.ts`，dev 跳过）；srcdoc iframe 会继承它 → 预览内联 `<script>` 被静默拦截（无报错、无运行、无 noscript），静态内容正常。排查时曾误判为 `<>` 转义问题（v3 零尖括号版同样全灭后排除）。
+- 修法：新增 `pi-canvas-preview://view/<token>?v=<n>` 协议承载预览文档（自带 `script-src 'unsafe-inline'` CSP + `no-store`），iframe 改 `srcDoc`→`src`，沙盒 `allow-scripts`（无 allow-same-origin）不变。文件：`src/main/canvas/preview-store.ts`（纯模块：不可猜 token/8MB 上限/64 份 LRU）、`preview-protocol.ts`（scheme+handle）、`canvas-integration.ts`（早注册/晚安装/退出清理）、`index.ts`（接线 + 全局 CSP 注入豁免预览协议）、`canvas.ts` handlers（preview.register/update/revoke 三通道）、`sandbox-html-surface.tsx`（注册→设 src，失败回退 srcDoc）。
+- 副作用（接受）：`gen:ipc` 顺带把之前漏登记的通道一并补齐（白名单 +3 preview，另有 delegate/purge 既往漂移）。
+
+**验收（实测）**
+
+| 命令 | 结果 |
+|---|---|
+| `node scripts/tests/canvas-preview-protocol.test.mjs`（新增 6 例） | ✅ pass 6 / fail 0 |
+| store 逻辑直跑（tsc 编译后 node 实测 register/parse/update/revoke/拒绝空串） | ✅ 全过 |
+| `npx tsc -p tsconfig.node.json --noEmit` | ✅ 仅既有 `esbuild` 缺失（未动） |
+| `npx tsc -p tsconfig.web.json --noEmit` | ✅ 仅既有 5 个 mammoth/pdfjs（未动） |
+| `npx eslint`（7 个改动文件） | ✅ 0 |
+| `npm run test:scripts` | ✅ 98 文件 pass 299 / fail 0 |
+| `npm run test:unit`（vitest） | ⚠️ 既有 `esbuild` 缺失跑不起来（与本轮无关） |
+
+- 待用户侧：重启/重编 App 后生效（当前运行中的旧二进制仍是 srcDoc 逻辑）；`generated-demos/particle-field.html` 可直接双击用系统浏览器看完整交互。
+
+---
+
+## Worktrees 列表优化：图标改文字 + 一键合到主工作区（用户 m01068 批准）
+
+- 背景：用户嫌行右侧图标看不懂，且合并要手动操作。
+- 改动（main 上直接做，分身已合回删除）：
+  1. `worktrees-panel.tsx`：行操作区 6 个图标按钮改文字——新对话 / 终端 / 文件夹 / 复制 / 进入 / 删除；新增「合到主工作区」（绿色，仅非 main 有分支行合并中显示"合并中…"）。
+  2. `git-worktree-ops.ts` 新增 `mergeWorktreeBranchIntoMain`：锁内执行`merge --no-ff`；主/分身任一脏拒绝（分身脏会提示未提交内容合并不进来）；同名/空名/主不在分支上拒绝；失败自动 `merge --abort` 不留半截冲突。
+  3. 新通道 `ipc:desktop.mergeWorktreeIntoMain`（workspaceId+worktreePath→查 listing 取分支调 op），`gen:ipc` 后 438 invoke 通道。
+  4. 单测 `git-worktree-ops.test.ts`（真仓 5 例：成功合并/主脏拒/分身脏拒/冲突自动 abort 后干净/同名空名拒）。
+
+**验收（main 实测）**
+
+| 命令 | 结果 |
+|---|---|
+| `tsc web/node` | ✅ 0 |
+| `eslint`（4 文件） | ✅ 0 |
+| `vitest` 新增 5 例 + 终端/枚举/handler 既有 | ✅ 全过 |
+| `test:scripts` | ✅ 98 文件 299 通过 |
+| `git worktree remove` + `branch -d` | ✅ 分身已删，剩 main 一条 |
+
+---
+
+## Worktree 删除补刀：git 留下的 junction/残留也清掉（用户 m01209 报障）
+
+- 现象：CLI 删分身后 `.worktrees/fix-worktree-safety/` 剩了个 `node_modules` junction（之前为跑门禁手动 `mklink /J` 的尾巴）。`git worktree remove --force` 只删它认识的文件，junction 不跟进去也不删，注册信息清了但目录还在。
+- 修法：`removeGitWorktree` 成功后加一行 `rm(worktreePath, { recursive: true, force: true })` 兜底——目录已空时是空操作；剩下 junction 时只删链接本身（Node rm 不跟链接），目标目录不受影响。用户视角：点了删除，文件夹一定没。
+- 单测 `git-worktree-ops.test.ts` 新增 1 例：分身里挂 junction（`symlink(..., 'junction')`）再删，断言目录消失且链接目标文件完好。
+
+**验收（main 实测）**：`vitest` 6/6 ✅｜`tsc node` ✅ 0｜`eslint` ✅ 0｜`test:scripts` 98 文件 299 ✅

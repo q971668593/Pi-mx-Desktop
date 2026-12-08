@@ -1,10 +1,20 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { DEFAULT_ICON_THEME, normalizeIconTheme, type IconTheme } from '@shared/icon-theme'
-import { ipcClient } from '@renderer/lib/ipc-client'
 import type { AppIconName } from './icon-names'
 import type { AppIconComponent, AppIconProps, ThemeIconMap } from './types'
 import { phosphorIcons } from './themes/phosphor'
+
+// ── 依赖注入：settings 读取器 ─────────────────────────────────
+// 包内不直接碰 ipcClient（包边界门禁禁 @renderer）——宿主（renderer 壳）
+// 启动时调 configureIconSettingsFetcher 注入；未注入时退回默认主题，功能不缺失。
+export type IconSettingsFetcher = (key: string) => Promise<unknown>
+
+let settingsFetcher: IconSettingsFetcher | null = null
+
+export function configureIconSettingsFetcher(fetcher: IconSettingsFetcher): void {
+  settingsFetcher = fetcher
+}
 
 interface IconThemeState {
   iconTheme: IconTheme
@@ -67,10 +77,18 @@ export function applyIconTheme(theme: IconTheme): Promise<void> {
 }
 
 export async function hydrateIconThemeFromSettings(): Promise<IconTheme> {
-  const response = await ipcClient
-    .invoke('settings.get', { key: 'iconTheme' })
-    .catch(() => ({ settings: {} }))
-  const theme = normalizeIconTheme(response?.settings?.iconTheme)
+  let stored: unknown
+  try {
+    stored = settingsFetcher ? await settingsFetcher('iconTheme') : undefined
+  } catch {
+    stored = undefined
+  }
+  // settings 读取器返回形状由宿主决定——兼容 {settings:{iconTheme}} 与裸值两种
+  const raw =
+    stored && typeof stored === 'object' && 'settings' in (stored as Record<string, unknown>)
+      ? ((stored as { settings?: Record<string, unknown> }).settings ?? {}).iconTheme
+      : stored
+  const theme = normalizeIconTheme(raw)
   await preloadIconTheme(theme).catch(() => phosphorIcons)
   await applyIconTheme(theme)
   return theme

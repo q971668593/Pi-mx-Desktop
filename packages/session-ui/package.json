@@ -1,0 +1,20 @@
+{
+  "name": "@pi-desktop/session-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "会话 UI 协议与组件包（T9 抽包增量）：纯逻辑层先行，React 组件后续迁入。包内模块不许 import electron / src/main / src/renderer——边界由 scripts/tests/session-ui-boundary.test.mjs 守门。",
+  "exports": {
+    ".": "./src/index.ts",
+    "./icons": "./src/icons/index.tsx"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "lucide-react": "^0.469.0",
+    "iconoir-react": "7.11.1",
+    "@hugeicons/react": "1.1.9",
+    "@hugeicons/core-free-icons": "4.2.3",
+    "@fluentui/react-icons": "2.0.334",
+    "zustand": "^5.0.14"
+  }
+}

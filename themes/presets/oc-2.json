@@ -1,0 +1,30 @@
+{
+  "$schema": "https://pi-desktop.app/theme-schema.json",
+  "id": "oc-2",
+  "name": "OpenCode",
+  "license": "Derived from opencode themes (MIT License, Copyright (c) 2025 opencode)",
+  "variants": {
+    "light": {
+      "surface": "#f7f7f7",
+      "ink": "#171311",
+      "accent": "#dcde8d",
+      "contrast": 45,
+      "diffAdded": "#9ff29a",
+      "diffRemoved": "#fc533a"
+    },
+    "dark": {
+      "surface": "#1f1f1f",
+      "ink": "#f1ece8",
+      "accent": "#fab283",
+      "contrast": 60,
+      "diffAdded": "#c8ffc4",
+      "diffRemoved": "#fc533a"
+    }
+  },
+  "discarded": [
+    "light:syntax-overrides(11)",
+    "light:v2-overrides",
+    "dark:syntax-overrides(11)",
+    "dark:v2-overrides"
+  ]
+}

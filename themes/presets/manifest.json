@@ -1,0 +1,241 @@
+{
+  "schema": "https://pi-desktop.app/theme-schema.json",
+  "generated": "2026-12-07",
+  "themes": [
+    {
+      "id": "alabaster",
+      "name": "Alabaster",
+      "file": "presets/alabaster.json"
+    },
+    {
+      "id": "amoled",
+      "name": "AMOLED",
+      "file": "presets/amoled.json"
+    },
+    {
+      "id": "aura",
+      "name": "Aura",
+      "file": "presets/aura.json"
+    },
+    {
+      "id": "ayu",
+      "name": "Ayu",
+      "file": "presets/ayu.json"
+    },
+    {
+      "id": "carbonfox",
+      "name": "Carbonfox",
+      "file": "presets/carbonfox.json"
+    },
+    {
+      "id": "catppuccin-frappe",
+      "name": "Catppuccin Frappe",
+      "file": "presets/catppuccin-frappe.json"
+    },
+    {
+      "id": "catppuccin-macchiato",
+      "name": "Catppuccin Macchiato",
+      "file": "presets/catppuccin-macchiato.json"
+    },
+    {
+      "id": "catppuccin",
+      "name": "Catppuccin",
+      "file": "presets/catppuccin.json"
+    },
+    {
+      "id": "cobalt2",
+      "name": "Cobalt2",
+      "file": "presets/cobalt2.json"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "file": "presets/cursor.json"
+    },
+    {
+      "id": "cyberdream",
+      "name": "Cyberdream",
+      "file": "presets/cyberdream.json"
+    },
+    {
+      "id": "dracula",
+      "name": "Dracula",
+      "file": "presets/dracula.json"
+    },
+    {
+      "id": "dune",
+      "name": "Dune",
+      "file": "presets/dune.json"
+    },
+    {
+      "id": "eink",
+      "name": "E-Ink",
+      "file": "presets/eink.json"
+    },
+    {
+      "id": "espresso",
+      "name": "Espresso",
+      "file": "presets/espresso.json"
+    },
+    {
+      "id": "everforest",
+      "name": "Everforest",
+      "file": "presets/everforest.json"
+    },
+    {
+      "id": "flexoki",
+      "name": "Flexoki",
+      "file": "presets/flexoki.json"
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "file": "presets/github.json"
+    },
+    {
+      "id": "gruvbox",
+      "name": "Gruvbox",
+      "file": "presets/gruvbox.json"
+    },
+    {
+      "id": "kanagawa",
+      "name": "Kanagawa",
+      "file": "presets/kanagawa.json"
+    },
+    {
+      "id": "lucent-orng",
+      "name": "Lucent Orng",
+      "file": "presets/lucent-orng.json"
+    },
+    {
+      "id": "material",
+      "name": "Material",
+      "file": "presets/material.json"
+    },
+    {
+      "id": "matrix",
+      "name": "Matrix",
+      "file": "presets/matrix.json"
+    },
+    {
+      "id": "mercury",
+      "name": "Mercury",
+      "file": "presets/mercury.json"
+    },
+    {
+      "id": "modus",
+      "name": "Modus",
+      "file": "presets/modus.json"
+    },
+    {
+      "id": "monokai",
+      "name": "Monokai",
+      "file": "presets/monokai.json"
+    },
+    {
+      "id": "nightowl",
+      "name": "Night Owl",
+      "file": "presets/nightowl.json"
+    },
+    {
+      "id": "nord",
+      "name": "Nord",
+      "file": "presets/nord.json"
+    },
+    {
+      "id": "oc-2",
+      "name": "OpenCode",
+      "file": "presets/oc-2.json"
+    },
+    {
+      "id": "one-dark",
+      "name": "One Dark",
+      "file": "presets/one-dark.json"
+    },
+    {
+      "id": "onedarkpro",
+      "name": "One Dark Pro",
+      "file": "presets/onedarkpro.json"
+    },
+    {
+      "id": "orng",
+      "name": "Orng",
+      "file": "presets/orng.json"
+    },
+    {
+      "id": "osaka-jade",
+      "name": "Osaka Jade",
+      "file": "presets/osaka-jade.json"
+    },
+    {
+      "id": "oxocarbon",
+      "name": "Oxocarbon",
+      "file": "presets/oxocarbon.json"
+    },
+    {
+      "id": "palenight",
+      "name": "Palenight",
+      "file": "presets/palenight.json"
+    },
+    {
+      "id": "poimandres",
+      "name": "Poimandres",
+      "file": "presets/poimandres.json"
+    },
+    {
+      "id": "rosepine",
+      "name": "Rose Pine",
+      "file": "presets/rosepine.json"
+    },
+    {
+      "id": "sakura",
+      "name": "Sakura",
+      "file": "presets/sakura.json"
+    },
+    {
+      "id": "shadesofpurple",
+      "name": "Shades of Purple",
+      "file": "presets/shadesofpurple.json"
+    },
+    {
+      "id": "solarized",
+      "name": "Solarized",
+      "file": "presets/solarized.json"
+    },
+    {
+      "id": "synthwave84",
+      "name": "Synthwave '84",
+      "file": "presets/synthwave84.json"
+    },
+    {
+      "id": "tokyonight",
+      "name": "Tokyonight",
+      "file": "presets/tokyonight.json"
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "file": "presets/vercel.json"
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "file": "presets/vesper.json"
+    },
+    {
+      "id": "vscode",
+      "name": "VS Code",
+      "file": "presets/vscode.json"
+    },
+    {
+      "id": "witchhazel",
+      "name": "Witch Hazel",
+      "file": "presets/witchhazel.json"
+    },
+    {
+      "id": "zenburn",
+      "name": "Zenburn",
+      "file": "presets/zenburn.json"
+    }
+  ]
+}
