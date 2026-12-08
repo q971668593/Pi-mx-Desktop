@@ -40,6 +40,7 @@ import { terminalToolsExtension } from './worker-terminal-tools.js'
 import { teamToolsExtension } from './worker-team-tools.js'
 import { imageToolsExtension } from './worker-image-tools.js'
 import { askToolsExtension } from './worker-ask-tools.js'
+import { knowledgeToolsExtension } from './worker-knowledge-tools.js'
 
 
 
@@ -254,7 +255,7 @@ function buildRuntimeFactory(): CreateAgentSessionRuntimeFactory {
       resourceLoaderOptions: {
         eventBus: st.sharedEventBus!,
         ...(st.builtinExtensionPaths.length > 0 ? { additionalExtensionPaths: [...st.builtinExtensionPaths] } : {}),
-        extensionFactories: [...piBuiltinExtensions(sdk), modelSelectSyncExtension, capabilitiesExtension, goalExtension, lessonsExtension, runtimeBudgetExtension, leakedToolCallRecoveryExtension, browserToolsExtension, canvasToolsExtension, terminalToolsExtension, teamToolsExtension, imageToolsExtension, askToolsExtension, modelRoutersExtension(agentDir), usageMetricsExtension],
+        extensionFactories: [...piBuiltinExtensions(sdk), modelSelectSyncExtension, capabilitiesExtension, goalExtension, lessonsExtension, runtimeBudgetExtension, leakedToolCallRecoveryExtension, browserToolsExtension, canvasToolsExtension, terminalToolsExtension, teamToolsExtension, imageToolsExtension, askToolsExtension, knowledgeToolsExtension, modelRoutersExtension(agentDir), usageMetricsExtension],
         extensionsOverride: (result) => guardExtensionCapabilityTools(decorateQuestionnaireTools(result, cwd)),
         skillsOverride: applySkillsOverride as never,
       },

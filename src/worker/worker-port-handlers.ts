@@ -15,6 +15,7 @@ import { handleBrowserToolResponse } from './worker-browser-tools.js'
 import { handleTerminalToolResponse } from './worker-terminal-tools.js'
 import { handleTeamToolResponse } from './worker-team-tools.js'
 import { handleImageToolResponse } from './worker-image-tools.js'
+import { handleKnowledgeToolResponse } from './worker-knowledge-tools.js'
 // canvas 主机工具响应（上游移植）
 import { handleCanvasToolResponse } from './worker-canvas-tools.js'
 
@@ -41,6 +42,7 @@ const dispatch: Record<string, (msg: WorkerIncomingMessage, reply: WorkerReply) 
   'terminal-tool-response': handleTerminalToolResponse,
   'team-tool-response': handleTeamToolResponse,
   'image-tool-response': handleImageToolResponse,
+  'knowledge-tool-response': handleKnowledgeToolResponse,
   'canvas-tool-response': handleCanvasToolResponse,
   'newSession': Session.handleNewsession,
   'listSessions': Session.handleListsessions,

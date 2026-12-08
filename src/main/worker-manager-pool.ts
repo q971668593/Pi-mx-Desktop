@@ -287,6 +287,17 @@ export function attachWorkerHandlers(
         .catch((error) => safeWrite(`[WorkerManager] team tool failed: ${String(error)}`))
     }
 
+    if (data.type === 'knowledge-tool-request') {
+      void import('./knowledge-tool-bridge')
+        .then(({ handleKnowledgeToolRequest }) => handleKnowledgeToolRequest(data, slot, (message) => {
+          if (slot.worker === transport) transport.postMessage(message)
+        }))
+        .catch((error) => {
+          safeWrite(`[WorkerManager] knowledge tool failed: ${String(error)}`)
+          if (slot.worker === transport) transport.postMessage({ type: 'knowledge-tool-response', callId: data.callId, result: { content: [{ type: 'text', text: String(error) }], isError: true } })
+        })
+    }
+
     if (data.type === 'grow-tool-request') {
       void import('./grow-tool-bridge')
         .then(({ handleGrowToolRequest }) => handleGrowToolRequest(data, slot, (message) => {
