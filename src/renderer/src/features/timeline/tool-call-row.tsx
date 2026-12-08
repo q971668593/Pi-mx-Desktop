@@ -21,6 +21,8 @@ import { extractToolText } from '@extension-compat/renderer/tool-output'
 import { McpToolPreview, renderNativeToolPreview, buildToolSummary } from './tool-previews'
 import { mcpArgSummary, mcpToolLabel, resolveMcpTool } from './mcp-tool'
 import { useExtensionUIStore } from '@renderer/stores/extension-ui-store'
+import { useKnowledgeEditorStore } from '@renderer/features/knowledge/knowledge-editor-store'
+import { extractPlanMarkdown } from '@renderer/features/knowledge/plan-ingest'
 import type { ToolTimelineItem } from '@renderer/stores/ui-store-types'
 import { countToolDiffStats } from './timeline-turn-activity'
 import { DiffStatBadge } from './diff-stat-badge'
@@ -221,6 +223,9 @@ function ToolCallRowImpl({
             {primaryLabel}
           </span>
         )}
+        {item.toolName === 'plan_mode_complete' && !isRunning ? (
+          <PlanIngestButton item={item} />
+        ) : null}
         <DiffStatBadge
           additions={diffStats.additions}
           deletions={diffStats.deletions}
@@ -243,6 +248,33 @@ function ToolCallRowImpl({
         </div>
       ) : null}
     </div>
+  )
+}
+
+function PlanIngestButton({ item }: { item: ToolTimelineItem }) {
+  const { t } = useTranslation('knowledge')
+  const workspace = useUIStore((s) => s.currentWorkspace)
+  const openEditor = useKnowledgeEditorStore((s) => s.openEditor)
+  const extracted = useMemo(() => extractPlanMarkdown(item.toolArgs, item.toolOutput || ''), [item.toolArgs, item.toolOutput])
+  if (!extracted) return null
+  return (
+    <button
+      type="button"
+      className="ml-1 shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] text-primary hover:bg-[var(--bg-hover)]"
+      onClick={(event) => {
+        event.stopPropagation()
+        openEditor({
+          mode: 'ingest',
+          scope: workspace ? 'project' : 'global',
+          projectRoot: workspace ?? undefined,
+          body: extracted.markdown,
+          name: extracted.title,
+          source: 'plan-mode',
+        })
+      }}
+    >
+      {t('editor.ingestTitle')}
+    </button>
   )
 }
 

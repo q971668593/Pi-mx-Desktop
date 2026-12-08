@@ -6,6 +6,7 @@ import { useUIStore } from '@renderer/stores/ui-store'
 import { executeSlashCommand, isExecutableBuiltin } from './slash-exec'
 import { parseShellInput, runShellCommand } from './shell-exec'
 import { renderRichFromSegments, serializeRichInput, type AttachmentMeta, type Segment, type StagedImage } from './attachments'
+import { resolveKbRefPayload } from '@renderer/features/knowledge/kb-composer'
 import { segmentsToPromptPayload } from './attachment-text'
 import { routeDesktopSlashBeforeSend } from '@renderer/lib/slash-desktop-router'
 import { abortAgentTurn, isComposerAbortCooldown } from '@renderer/lib/composer-abort'
@@ -96,6 +97,17 @@ export function useComposerSend(opts: {
           ? [...atts, ...stagedSegments.map((s) => (s as { attachment: AttachmentMeta }).attachment)]
           : atts
         const promptText = stagedSegments.length ? segmentsToPromptPayload(allSegments) : payload
+        // kb chips carry no content in the DOM: resolve each to its README payload now, so the
+        // reference rides this send's knowledge-refs section (one turn, one authorization).
+        const kbAttachments = allSegments
+          .filter((s): s is Extract<Segment, { type: 'file' }> => s.type === 'file' && s.attachment.kind === 'kb')
+          .map((s) => s.attachment)
+        const knowledgeRefsPromise: Promise<import('@shared/ipc-contract').KnowledgeRefPayload[] | undefined> = kbAttachments.length
+          ? Promise.all(kbAttachments.map((att) => resolveKbRefPayload(att))).then((resolved) => {
+              const refs = resolved.filter((r): r is NonNullable<typeof r> => !!r)
+              return refs.length ? refs : undefined
+            })
+          : Promise.resolve(undefined)
         const stagedSnapshot = stagedImages
         const trimmed = displayText.trim()
         if (!trimmed && allAtts.length === 0) return
@@ -157,17 +169,18 @@ export function useComposerSend(opts: {
         let optimisticToken: ReturnType<typeof appendOptimisticOutgoingMessage> = null
         let draftKey = composerDraftContextKey(store)
         rememberTransientComposerImages(draftKey, [])
-        const promptPayload = () => ({
+        const promptPayload = async () => ({
           sessionId: '',
           sessionFile,
           text: promptText,
           capabilities,
+          knowledgeRefs: await knowledgeRefsPromise,
         })
         let promptAccepted = false
         const sendPrompt = async (channel: 'prompt.send' | 'prompt.steer' | 'prompt.followUp' = 'prompt.send') => {
           await waitForPendingSessionConfig(sessionFile)
           const expectedGeneration = getDisplayMetaGeneration()
-          const bind = await ipcClient.invoke(channel, promptPayload())
+          const bind = await ipcClient.invoke(channel, await promptPayload())
           promptAccepted = true
           return { bind, expectedGeneration }
         }

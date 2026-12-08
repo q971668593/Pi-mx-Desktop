@@ -9,6 +9,7 @@ import {
   Music,
   Video,
   type AppIconComponent,
+  BookOpen as BookOpenIcon,
 } from '@renderer/components/icons'
 import { createElement } from 'react'
 import { wireDelayedTooltip } from './delayed-tooltip'
@@ -29,6 +30,8 @@ export type AttachmentKind =
   | 'dir'
   /** Code line reference (Cursor-style path:line chip) */
   | 'line-ref'
+  /** Knowledge base entry quoted from /kb or the panel; content rides the turn's section. */
+  | 'kb'
 
 export interface AttachmentMeta {
   path: string
@@ -43,6 +46,10 @@ export interface AttachmentMeta {
    * (file + line-refs, or duplicate attaches) — never use path alone as a React key.
    */
   chipId?: string
+  /** kb chips only: which library the entry lives in. */
+  kbScope?: 'project' | 'global'
+  /** kb chips only: README sha at the moment the chip was inserted, for staleness display. */
+  kbVersionHash?: string
 }
 
 /**
@@ -159,6 +166,7 @@ function buildIconSvgs() {
     archive: FileArchive, code: FileCode2, audio: Music, video: Video, file: File,
     dir: FolderOpen,
     'line-ref': FileCode2,
+    kb: BookOpenIcon,
   }
   for (const k of Object.keys(icons) as AttachmentKind[]) {
     ICON_SVGS[k] = renderToStaticMarkup(createElement(icons[k], { size: 11, strokeWidth: 2 }))
@@ -168,6 +176,11 @@ buildIconSvgs()
 
 /** 附件 chip 的 tooltip 文案（插入后经 insertHTML 克隆的节点需重新绑定）。 */
 export function attachmentTooltipText(meta: AttachmentMeta): string {
+  if (meta.kind === 'kb') {
+    const scope = meta.kbScope === 'global' ? '全局知识库' : '项目知识库'
+    const version = meta.kbVersionHash ? `\n版本 @${meta.kbVersionHash.slice(0, 12)}` : ''
+    return `${scope} · ${meta.name}\n引用内容随本条消息注入，仅此一轮${version}`
+  }
   return meta.kind === 'line-ref'
     ? `${meta.path}:${meta.line ?? ''}${meta.snippet ? `\n${meta.snippet}` : ''}`
     : meta.path
@@ -185,6 +198,8 @@ export function createAttachmentChip(meta: AttachmentMeta): HTMLSpanElement {
   if (meta.line != null) span.dataset.attachmentLine = String(meta.line)
   if (meta.endLine != null) span.dataset.attachmentEndLine = String(meta.endLine)
   if (meta.snippet) span.dataset.attachmentSnippet = meta.snippet
+  if (meta.kbScope) span.dataset.attachmentKbScope = meta.kbScope
+  if (meta.kbVersionHash) span.dataset.attachmentKbVersionHash = meta.kbVersionHash
   span.className =
     meta.kind === 'line-ref' ? 'rich-attachment-chip rich-attachment-chip--line-ref' : 'rich-attachment-chip'
   wireDelayedTooltip(span, attachmentTooltipText(meta))
@@ -313,6 +328,8 @@ export function serializeRichInput(el: HTMLElement): {
             ...(lineRaw ? { line: Number(lineRaw) } : {}),
             ...(endLineRaw ? { endLine: Number(endLineRaw) } : {}),
             ...(e.dataset.attachmentSnippet ? { snippet: e.dataset.attachmentSnippet } : {}),
+            ...(e.dataset.attachmentKbScope ? { kbScope: e.dataset.attachmentKbScope as 'project' | 'global' } : {}),
+            ...(e.dataset.attachmentKbVersionHash ? { kbVersionHash: e.dataset.attachmentKbVersionHash } : {}),
           }
           segments.push({ type: 'file', attachment: meta })
           // Include line-ref so composer treats chips as content (send button / empty check).

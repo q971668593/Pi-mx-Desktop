@@ -194,12 +194,12 @@
   "modelsRefreshed": "已刷新模型列表，共 {{count}} 个可用模型",
   "modelsRefreshedEmpty": "没拿到模型列表，请检查设置里的模型配置",
   "lessonTitle": "教训档案",
-  "lessonHint": "我批评、驳回、纠正过你的地方。值得沉淀的会自动留下，也可以让模型归纳成规则。",
+  "lessonHint": "只留两种：能写成全局规则、跨任务复用的，或者严重踩雷点的。一次性抱怨、密钥、模糊情绪不会留。",
   "lessonKeptTitle": "已留存",
   "lessonSelected": "已选 {{count}} 条",
   "lessonOthersTitle": "待确认 / 已忽略",
   "lessonEmpty": "还没有记录",
-  "lessonEmptyHint": "你批评我、驳回我的时候会自动记一条；也可以在下面手动补。",
+  "lessonEmptyHint": "你批评我、驳回我时先过一道硬标准：能复用或踩雷点才留；也可以在下面手动补雷点。",
   "lessonNoRules": "还没有规则",
   "lessonNoRulesHint": "选中几条素材，点右下角「让 AI 总结成规则」。",
   "lessonStatusKept": "已留存",
@@ -224,7 +224,7 @@
   "lessonRuleTitlePh": "规则标题（可选）",
   "lessonSummaryFailed": "总结失败，检查模型配置后重试",
   "lessonSaveFailed": "保存失败",
-  "lessonManualPlaceholder": "手动补一条：我批评你什么了？",
+  "lessonManualPlaceholder": "手动补一条：只记能复用的习惯或雷点，一次性的事不用记",
   "lessonManualAdd": "记下来",
   "lessonInstructionPlaceholder": "补充要求（可选）：这条规则想怎么表述？",
   "lessonSummarize": "让 AI 总结成规则",
@@ -431,5 +431,7 @@
       "cancelled": "已取消",
       "failed": "润色失败"
     }
-  }
+  },
+  "kbHint": "输入 /kb 引用知识库条目",
+  "kbSearchSelect": "引用此知识"
 }

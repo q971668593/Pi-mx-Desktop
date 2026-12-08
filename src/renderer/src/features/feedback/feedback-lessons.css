@@ -112,9 +112,24 @@
 }
 
 .feedback-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-top: 6px;
   font-size: 11px;
   color: hsl(var(--text-tertiary-hsl));
+}
+.feedback-split button {
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: hsl(var(--text-secondary-hsl));
+}
+.feedback-split button:hover { background: hsl(var(--bg-hover)); color: hsl(var(--foreground)); }
+
+.feedback-thunder {
+  background: hsl(0 72% 51% / 0.16);
+  color: hsl(0 62% 46%);
+  font-weight: 600;
 }
 
 .feedback-card {

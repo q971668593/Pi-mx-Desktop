@@ -1,6 +1,6 @@
 /** 右侧栏 Tab：核心栏目 + 适配器声明的 sidePanel（合并后用于 Tab / 设置开关） */
 
-export const CORE_RIGHT_PANEL_IDS = ['files', 'git', 'team', 'terminal', 'browser', 'canvas', 'run', 'review', 'context', 'tree', 'worktrees', 'github'] as const
+export const CORE_RIGHT_PANEL_IDS = ['files', 'git', 'team', 'terminal', 'browser', 'canvas', 'run', 'review', 'context', 'tree', 'worktrees', 'github', 'knowledge'] as const
 
 export type CoreRightPanelId = (typeof CORE_RIGHT_PANEL_IDS)[number]
 
@@ -37,6 +37,7 @@ export const CORE_RIGHT_PANEL_CATALOG: RightPanelCatalogItem[] = [
   { id: 'tree', labelKey: 'panel.tree', fallbackLabel: 'Tree', description: 'Session tree / rewind (like /tree)', descriptionKey: 'panel.treeDesc', icon: 'ListTree', source: 'core' },
   { id: 'worktrees', labelKey: 'panel.worktrees', fallbackLabel: 'Worktrees', description: 'Git worktrees: create, launch isolated tasks, manage branches', descriptionKey: 'panel.worktreesDesc', icon: 'GitBranch', source: 'core' },
   { id: 'github', labelKey: 'panel.github', fallbackLabel: 'GitHub', description: 'GitHub account, pull requests and issues', descriptionKey: 'panel.githubDesc', icon: 'Globe', source: 'core' },
+  { id: 'knowledge', labelKey: 'panel.knowledge', fallbackLabel: 'Knowledge', description: 'Project & global knowledge base: specs, plans and components', descriptionKey: 'panel.knowledgeDesc', icon: 'BookOpen', source: 'core' },
 ]
 
 /** @deprecated */
@@ -57,6 +58,7 @@ export function defaultCoreRightPanelPrefs(): RightPanelPrefs {
     review: false,
     context: false,
     tree: false,
+    knowledge: true,
   }
 }
 

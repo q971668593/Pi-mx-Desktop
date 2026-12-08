@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookOpen,
   FileSearch,
   FolderTree,
   GitBranch,
@@ -31,6 +32,7 @@ const CORE_PANEL_ICONS: Record<string, AppIconComponent> = {
   browser: Globe,
   canvas: Layers,
   intercom: Network,
+  knowledge: BookOpen,
 }
 
 export function resolveRightPanelIconName(name?: string): AppIconName {

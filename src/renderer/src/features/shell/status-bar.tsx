@@ -249,8 +249,8 @@ export function StatusBar() {
                 </span>
               )}
               {delegateCounts.unseen > 0 && (
-                <span className="rounded-full bg-violet-500/90 px-1.5 text-[10px] font-medium leading-4 text-white">
-                  {delegateCounts.unseen} new
+                <span className="rounded-full bg-violet-500/90 px-1.5 text-[10px] font-medium leading-4 text-white" title={t('common:statusBar.delegatesNewHint', { count: delegateCounts.unseen })}>
+                  {t('common:statusBar.delegatesNew', { count: delegateCounts.unseen })}
                 </span>
               )}
               {delegateCounts.running === 0 && delegateCounts.unseen === 0 && (

@@ -7,6 +7,7 @@ import type { AdapterCatalog } from '../../src/extension-compat/adapter-schema'
 import type { SessionContextPreview } from './session-context-preview'
 import type { GrowChoiceKind, GrowQuestionFormat } from './grow-question'
 import type { GrowPrdProposal } from './grow-prd-proposal'
+import type { KnowledgeEntryDetail, KnowledgeEntryMeta, KnowledgeScope } from './knowledge-base'
 
 // ── Workspace ──
 export interface WorkspaceOpenRequest { path?: string; awaitWorker?: boolean }
@@ -105,11 +106,20 @@ export interface ContextPreviewRequest { sessionFile: string; workspaceId: strin
 export interface ContextPreviewResponse { preview: SessionContextPreview | null }
 
 // ── Prompt ──
-export interface PromptSendRequest { sessionId: string; text: string }
+/** A knowledge entry the user explicitly quoted for this one turn; content rides the
+ * capabilities-section channel and is re-injected per send, so it never persists. */
+export interface KnowledgeRefPayload {
+  scope: KnowledgeScope
+  folderName: string
+  versionHash?: string
+  content: string
+}
+
+export interface PromptSendRequest { sessionId: string; text: string; sessionFile?: string; knowledgeRefs?: KnowledgeRefPayload[] }
 export interface PromptSendResponse { messageId: string }
-export interface PromptSteerRequest { sessionId: string; text: string }
+export interface PromptSteerRequest { sessionId: string; text: string; sessionFile?: string; knowledgeRefs?: KnowledgeRefPayload[] }
 export interface PromptSteerResponse { steered: boolean }
-export interface PromptFollowUpRequest { sessionId: string; text: string }
+export interface PromptFollowUpRequest { sessionId: string; text: string; sessionFile?: string; knowledgeRefs?: KnowledgeRefPayload[] }
 export interface PromptFollowUpResponse { messageId: string }
 export interface PromptAbortRequest { sessionId: string; sessionFile: string }
 export interface PromptAbortResponse { aborted: boolean; ignored?: boolean; reason?: string; noWorker?: boolean }
@@ -424,6 +434,18 @@ export interface EventsSubscribeResponse { subscriptionId: string }
 
 // ── IPC Method Map ──
 export interface IpcMethodMap {
+  'knowledge.list': { request: KnowledgeListRequest; response: KnowledgeListResponse }
+  'knowledge.read': { request: KnowledgeLocateRequest; response: KnowledgeReadResponse }
+  'knowledge.save': { request: KnowledgeSaveRequest; response: KnowledgeSaveResponse }
+  'knowledge.copy': { request: KnowledgeCopyRequest; response: KnowledgeCopyResponse }
+  'knowledge.archive': { request: KnowledgeLocateRequest & { archived: boolean }; response: KnowledgeSimpleResponse }
+  'knowledge.delete': { request: KnowledgeLocateRequest; response: KnowledgeSimpleResponse }
+  'knowledge.import': { request: KnowledgeImportRequest; response: KnowledgeImportResponse }
+  'knowledge.export': { request: KnowledgeLocateRequest & { destinationDir: string }; response: KnowledgeExportResponse }
+  'knowledge.files': { request: KnowledgeLocateRequest; response: KnowledgeFilesResponse }
+  'knowledge.ensureLibrary': { request: KnowledgeEnsureLibraryRequest; response: KnowledgeEnsureLibraryResponse }
+  'knowledge.setGlobalDir': { request: { path: string | null }; response: KnowledgeSimpleResponse }
+  'knowledge.openInExplorer': { request: KnowledgeLocateRequest; response: KnowledgeSimpleResponse }
   'adapters.json.catalog': { request: { workspaceId?: string; refresh?: boolean }; response: AdapterCatalog }
   'adapters.catalog': { request: { workspaceId?: string; refresh?: boolean }; response: { adapters: Array<{ id: string; pluginId: string; displayName: string; adapterJson?: AdapterCatalog['adapters'][number] }>; errors?: AdapterCatalog['errors'] } }
   'adapter.config.get': { request: { adapterId: string; workspaceId?: string }; response: { view: Record<string, unknown> } }
@@ -552,6 +574,47 @@ export interface GrowSubmitAnswerRequest { workspaceId: string; sessionId: strin
 export interface GrowSubmitAnswerResponse { ok: boolean; revision?: number; node?: GrowNodeView; error?: string }
 export interface GrowConvertToTeamRequest { workspaceId: string; role?: string; sessionId?: string }
 export interface GrowConvertToTeamResponse { ok: boolean; created?: Array<{ id: string; title: string }>; error?: string }
+
+
+// ── Knowledge base ──
+export interface KnowledgeLocateRequest { scope: KnowledgeScope; projectRoot?: string; folderName: string; archived?: boolean }
+export type KnowledgeErrorCode =
+  | 'missing_project_root' | 'library_not_configured' | 'library_unavailable' | 'entry_not_found'
+  | 'readme_missing' | 'readme_too_large' | 'invalid_name' | 'already_exists' | 'outside_library'
+  | 'source_missing' | 'io_error' | 'invalid_request'
+export interface KnowledgeErrorResponse { ok: false; error: KnowledgeErrorCode | string; message?: string; recommendedPath?: string }
+export interface KnowledgeRootInfo {
+  scope: KnowledgeScope
+  root: string | null
+  source?: 'custom' | 'default-sibling' | 'default-dev'
+  configured: boolean
+  error?: string
+  message?: string
+  recommendedPath?: string
+}
+export interface KnowledgeListRequest { projectRoot?: string; query?: string; includeArchived?: boolean; scopes?: KnowledgeScope[] }
+export interface KnowledgeListResponse { ok: true; entries: KnowledgeEntryMeta[]; roots: Record<KnowledgeScope, KnowledgeRootInfo> }
+export type KnowledgeReadResponse = KnowledgeErrorResponse | { ok: true; entry: KnowledgeEntryDetail }
+export interface KnowledgeSaveRequest {
+  scope: KnowledgeScope; projectRoot?: string; folderName: string; body: string
+  tags?: string[]; summary?: string; conflict?: 'fail' | 'overwrite'; renameFrom?: string; source?: string
+}
+export type KnowledgeSaveResponse = KnowledgeErrorResponse | { ok: true; entry: KnowledgeEntryMeta }
+export interface KnowledgeCopyRequest {
+  from: KnowledgeLocateRequest; toScope: KnowledgeScope; toProjectRoot?: string
+  folderName?: string; includeFiles?: boolean; conflict?: 'fail' | 'overwrite'
+}
+export type KnowledgeCopyResponse = KnowledgeErrorResponse | { ok: true; entry: KnowledgeEntryMeta; includedFiles: boolean }
+export type KnowledgeSimpleResponse = KnowledgeErrorResponse | { ok: true }
+export interface KnowledgeImportRequest {
+  scope: KnowledgeScope; projectRoot?: string; markdownFile?: string; sourceDir?: string
+  folderName: string; conflict?: 'fail' | 'overwrite'
+}
+export type KnowledgeImportResponse = (KnowledgeErrorResponse | { ok: true; entry: KnowledgeEntryMeta }) & { needsReadme?: boolean }
+export type KnowledgeExportResponse = KnowledgeErrorResponse | { ok: true; path: string }
+export type KnowledgeFilesResponse = KnowledgeErrorResponse | { ok: true; files: string[] }
+export interface KnowledgeEnsureLibraryRequest { scope: KnowledgeScope; projectRoot?: string; usePath?: string; rememberAsCustom?: boolean }
+export type KnowledgeEnsureLibraryResponse = KnowledgeErrorResponse | { ok: true; root: string; source?: string }
 
 // ── Type helpers ──
 export type IpcMethodName = keyof IpcMethodMap

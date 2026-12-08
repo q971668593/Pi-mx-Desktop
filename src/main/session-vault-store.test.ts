@@ -181,7 +181,7 @@ describe('feedback lesson store', () => {
       reason: '旧结论', rule: '', judgedAt: Date.now(), error: 'busy',
     })
     const manual = addLesson({ text: '升级清结论', source: 'manual' })!
-    expect(manual.status).toBe('kept')
+    expect(manual.status).toBe('pending')
     expect(manual.verdict).toBeUndefined()
   })
 

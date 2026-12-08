@@ -20,6 +20,7 @@ const TeamBoardPanel = lazy(() => import('@renderer/features/team-board/team-boa
 const CanvasPanel = lazy(() => import('@renderer/features/canvas/canvas-panel').then((m) => ({ default: m.CanvasPanel })))
 const WorktreesPanel = lazy(() => import('@renderer/features/worktrees/worktrees-panel').then((m) => ({ default: m.WorktreesPanel })))
 const GitHubPanel = lazy(() => import('@renderer/features/github/github-panel').then((m) => ({ default: m.GitHubPanel })))
+const KnowledgePanel = lazy(() => import('@renderer/features/knowledge/knowledge-panel').then((m) => ({ default: m.KnowledgePanel })))
 
 const ADAPTER_PANEL_COMPONENTS: Record<string, React.ComponentType<import('./side-panel-registry').SidePanelComponentProps>> = {
   'workspace-tasks': WorkspaceTasksSidePanel,
@@ -57,6 +58,7 @@ export function SidePanelHost({ item }: { item: RightPanelCatalogItem | undefine
   if (item.id === 'canvas') return wrap(<CanvasPanel />)
   if (item.id === 'worktrees') return wrap(<WorktreesPanel />)
   if (item.id === 'github') return wrap(<GitHubPanel />)
+  if (item.id === 'knowledge') return wrap(<KnowledgePanel key={workspace || ''} />)
 
   return <div className="p-4 text-[12px] text-muted-foreground">{t('common:panel.unregistered', { id: item.id })}</div>
 }

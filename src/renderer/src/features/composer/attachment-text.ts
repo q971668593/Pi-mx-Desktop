@@ -36,7 +36,11 @@ export function segmentsToPromptPayload(segments: Segment[]): string {
     if (out && !/\s$/.test(out)) out += ' '
     if (seg.type === 'file') {
       const att = seg.attachment
-      if (att.kind === 'line-ref' && att.line != null) {
+      if (att.kind === 'kb') {
+        // The reference content itself rides the turn's knowledge-refs section; the in-text
+        // marker keeps the prompt readable and shows the AI exactly where the quote belongs.
+        out += `[knowledge-ref: ${att.name || att.path}]`
+      } else if (att.kind === 'line-ref' && att.line != null) {
         const linePart =
           att.endLine != null && att.endLine !== att.line
             ? `${att.line}-${att.endLine}`

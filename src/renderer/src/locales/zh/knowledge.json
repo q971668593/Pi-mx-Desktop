@@ -1,0 +1,118 @@
+{
+  "scope": {
+    "project": "项目",
+    "global": "全局"
+  },
+  "search": {
+    "placeholder": "搜索名称、标签、简述",
+    "placeholderBoth": "同时搜索项目和全局",
+    "noResults": "没有找到匹配的知识",
+    "tryOther": "换个关键词试试"
+  },
+  "list": {
+    "archived": "已归档",
+    "empty": "还没有知识条目",
+    "emptyProjectHint": "把本项目的规范、方案和组件收进来",
+    "emptyGlobalHint": "把跨项目通用的规范、清单和组件收进来",
+    "newEntry": "新建",
+    "browseGlobal": "到全局库找",
+    "browseProject": "到项目库找",
+    "refresh": "刷新",
+    "openLocation": "打开存储位置",
+    "showArchived": "显示已归档",
+    "hideArchived": "隐藏已归档"
+  },
+  "setup": {
+    "globalNotConfigured": "全局知识库还没有目录",
+    "globalNotConfiguredDesc": "默认跟随安装位置存放（在软件安装目录旁边的 knowledge-base 文件夹），不会占用 C 盘，重装同位置也能自动找回。",
+    "createRecommended": "在推荐位置新建",
+    "chooseExisting": "选择已有文件夹",
+    "recommendedAt": "推荐位置：{{path}}",
+    "unavailable": "目录不可用",
+    "unavailableDesc": "之前使用的目录现在访问不到。可以重试，或重新选择一个目录——不会因此新建空库、也不会丢数据。",
+    "retry": "重试",
+    "rechoose": "重新选择目录",
+    "created": "已创建知识库目录"
+  },
+  "reader": {
+    "back": "返回",
+    "quote": "引用到本次消息",
+    "export": "导出条目",
+    "copyToProject": "复制到当前项目",
+    "copyToGlobal": "沉淀为全局条目",
+    "archive": "归档",
+    "restore": "恢复",
+    "delete": "删除",
+    "rename": "重命名",
+    "readmeMissing": "这个条目还没有 README.md",
+    "readmeMissingDesc": "可以在收录时补上说明，或用编辑器在条目文件夹里新建 README.md。",
+    "readmeTooLarge": "README 太大了",
+    "readmeTooLargeDesc": "超过 512KB 的说明不适合在面板里阅读，建议拆分成多个条目。",
+    "version": "版本",
+    "noSummary": "没有简述"
+  },
+  "editor": {
+    "newTitle": "新建知识条目",
+    "editTitle": "编辑知识条目",
+    "ingestTitle": "存入知识库",
+    "name": "名称（文件夹名）",
+    "namePlaceholder": "例如：App 上架清单",
+    "nameHint": "名称就是列表里显示的一行标题，也是文件夹名。",
+    "targetScope": "保存到",
+    "targetProject": "项目知识库",
+    "targetGlobal": "全局知识库",
+    "tags": "标签",
+    "tagsPlaceholder": "用逗号分隔，例如：上架, iOS（可选）",
+    "summary": "一句话简述",
+    "summaryPlaceholder": "搜索时辅助匹配（可选）",
+    "body": "README 内容",
+    "bodyPlaceholder": "# 这是什么\n\n## 适用范围\n\n## 怎么用",
+    "save": "保存",
+    "cancel": "取消",
+    "saving": "保存中…",
+    "conflictExists": "已有同名条目",
+    "conflictNewVersion": "覆盖保存（在已有条目上更新）",
+    "conflictSaveAs": "换个名称另存",
+    "importMd": "导入 Markdown",
+    "importFolder": "导入文件夹",
+    "needsReadme": "导入的文件夹里没有 README.md，已打开草稿，请补一句说明后保存。",
+    "saved": "已存入知识库",
+    "viewEntry": "查看条目"
+  },
+  "copy": {
+    "toProject": "复制到项目库",
+    "toGlobal": "沉淀为全局条目",
+    "confirmTitle": "复制知识条目",
+    "includeFiles": "同时带上条目里收录的文件（源码等）",
+    "includeFilesHintOn": "将复制 README 和全部已收录文件",
+    "includeFilesHintOff": "默认只复制 README 说明，不带源码文件",
+    "confirm": "复制",
+    "done": "已复制",
+    "needWorkspace": "先打开一个项目，才能复制到项目库",
+    "conflictExists": "目标库已有同名条目，确认要覆盖吗？"
+  },
+  "export": {
+    "title": "导出条目文件夹",
+    "desc": "把条目中已收录的内容（README 和文件）按原目录结构复制到你选择的位置。",
+    "choose": "选择位置并导出",
+    "done": "已导出到 {{path}}",
+    "exists": "目标位置已有同名文件夹"
+  },
+  "delete": {
+    "confirmTitle": "删除知识条目",
+    "confirmDesc": "「{{name}}」将被永久删除，包括条目里的全部文件。如果只是暂时不用，建议归档。",
+    "confirm": "永久删除"
+  },
+  "archive": {
+    "done": "已归档",
+    "restored": "已恢复",
+    "confirmTitle": "归档知识条目",
+    "confirmDesc": "归档后不再出现在默认搜索里，随时可以恢复。"
+  },
+  "error": {
+    "loadFailed": "加载失败",
+    "saveFailed": "保存失败",
+    "libraryUnavailable": "知识库目录不可用",
+    "generic": "操作失败，请重试"
+  }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSharedDelegateRoster, type RosterEntry } from '@renderer/lib/delegate-roster'
 import { useUIStore } from '@renderer/stores/ui-store'
@@ -137,6 +137,31 @@ export function DelegateRosterPanel({ onClose }: { onClose: () => void }) {
     [entries, scope, currentFile],
   )
 
+  // 已经完成的直接隐藏：新出现的已结束成员自动归入 hidden，不打扰列表。
+  // 只对“新出现”的生效——用户点了「全部显示」后，旧数据保持可见，不会被立刻藏回去。
+  const prevIdsRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    const prevIds = prevIdsRef.current
+    const newlyFinished = scoped.filter((e) => e.state !== 'running' && !prevIds.has(e.runId))
+    const nextPrev = new Set(prevIds)
+    for (const e of scoped) nextPrev.add(e.runId)
+    prevIdsRef.current = nextPrev
+    if (!newlyFinished.length) return
+    setHidden((prev) => {
+      const next = new Set(prev)
+      let changed = false
+      for (const e of newlyFinished) {
+        if (!next.has(e.runId)) {
+          next.add(e.runId)
+          changed = true
+        }
+      }
+      if (!changed) return prev
+      writeIdSet(HIDDEN_KEY, next)
+      return next
+    })
+  }, [scoped])
+
   // 打开面板即视为"看过"当前口径下所有已结束的——紫色 new 徽章清掉。
   // 注意只标当前口径：看 A 对话时，不该把 B 对话的新成员也标成已读。
   useEffect(() => {
@@ -162,7 +187,9 @@ export function DelegateRosterPanel({ onClose }: { onClose: () => void }) {
 
   const visible = scoped.filter((e) => !hidden.has(e.runId))
   const hiddenEntries = scoped.filter((e) => hidden.has(e.runId))
-  const runningCount = visible.filter((e) => e.state === 'running').length
+  // 数量口径：running 看全局 scoped（在跑的藏不掉，两者一致），total 用 scoped 总数——
+  // 60 个全完成自动隐藏时显示“共 60 个”而不是“共 0 个”。
+  const runningCount = scoped.filter((e) => e.state === 'running').length
   const showScopeToggle = Boolean(currentFile) && entries.length > 0
 
   const setRunHidden = useCallback((runId: string, hide: boolean) => {
@@ -256,8 +283,8 @@ export function DelegateRosterPanel({ onClose }: { onClose: () => void }) {
       <div className="flex items-center gap-2 px-4 pb-2 text-xs text-foreground-secondary">
         <span>
           {runningCount > 0
-            ? t('team:roster.summaryRunning', { running: runningCount, total: visible.length })
-            : t('team:roster.summary', { total: visible.length })}
+            ? t('team:roster.summaryRunning', { running: runningCount, total: scoped.length })
+            : t('team:roster.summary', { total: scoped.length })}
         </span>
         <span className="flex-1" />
         {hiddenEntries.length > 0 && (

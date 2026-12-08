@@ -2576,6 +2576,9 @@
 .workbench-scope:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
 .settings-row-control button[aria-pressed='true'] { border-color: hsl(var(--ring) / 0.7); background: var(--bg-active); color: hsl(var(--foreground)); }
 .workspace-files-panel { container: files-panel / inline-size; }
+/* 文件预览 Ctrl+F 高亮：Custom Highlight API，不占用用户选区，输入法组词不受影响。 */
+::highlight(pi-file-find) { background: hsl(45 100% 55% / 0.45); color: inherit; }
+::highlight(pi-file-find-current) { background: hsl(25 100% 55% / 0.75); color: inherit; }
 .files-split-grid:not([data-has-file]) .files-preview-scroll { display: none; }
 @container files-panel (max-width: 480px) {
   .files-split-grid:not(.files-split-grid--collapsed) { grid-template-columns: 0px minmax(0, 1fr) !important; }

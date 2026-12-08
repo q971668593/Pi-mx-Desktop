@@ -35,6 +35,7 @@ import { SidePanelHost } from '@renderer/features/side-panels/side-panel-host'
 import { ExtensionUIHost } from '@renderer/features/extension-ui/extension-ui-host'
 import { RuntimeOnboardingDialog } from '@renderer/features/onboarding/runtime-onboarding-dialog'
 import { AppToaster } from '@renderer/components/app/app-toaster'
+import { KnowledgeEditorHost } from '@renderer/features/knowledge/knowledge-editor-host'
 import { markExtensionNotifyAppReady } from '@renderer/lib/extension-notify-policy'
 import {
   hydrateCustomCssOverrideFromSettings,
@@ -578,6 +579,7 @@ export default function App() {
         <StatusBar />
       </div>
       <AppToaster />
+      <KnowledgeEditorHost />
       <ExtensionUIHost />
       {/* 第一次启动：选内置还是全局 pi（建议全局），缺 node/npm 时当场一键装。 */}
       <RuntimeOnboardingDialog />

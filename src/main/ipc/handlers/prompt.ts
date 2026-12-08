@@ -7,9 +7,11 @@ import { readActionableImage, resolveActionableImage } from '../../image-file-ac
 import { capabilityCatalog } from '../../capabilities/catalog'
 import { applySessionCapabilities } from '../../capabilities/session-apply'
 import { clipboard, nativeImage } from 'electron'
+import { formatKnowledgeRefsSection, KNOWLEDGE_REFS_SECTION_KEY } from '../../capabilities/knowledge-refs-section'
 import { capabilityApplySchema, clipboardReadTempImageSchema, clipboardWriteTempImageSchema, dialogSaveImageSchema, promptAbortSchema, promptDequeueClearQueueSchema, promptFlushQueueSchema, promptTextSchema } from '../schemas'
 import { configStore } from '../../config-store'
 import { isComputerCapabilityTool, isWebSearchCapabilityTool } from '@shared/capabilities'
+import type { KnowledgeRefPayload } from '@shared/ipc-contract'
 
 /** Matches the composer's paste limit, so a re-read can never return more than was written. */
 const CLIPBOARD_READ_IMAGE_MAX_BYTES = 8 * 1024 * 1024
@@ -43,8 +45,22 @@ export function registerPromptHandlers(): void {
   // Enabled capabilities travel with each message so drafts and restarted workers stay in sync.
   // A message that carries none (the goal loop) falls back to what the session stored, so a worker
   // can never keep running with a capability the user already switched off.
-  const applyCapabilities = async (req: { capabilities?: string[]; sessionFile?: string }) => {
-    await applySessionCapabilities(req.sessionFile, req.capabilities)
+  const applyCapabilities = async (req: {
+    capabilities?: string[]
+    sessionFile?: string
+    knowledgeRefs?: KnowledgeRefPayload[]
+  }) => {
+    // Refs are one-turn transient: merged into this send's sections only. The next send without
+    // refs re-applies the plain capability set, and the worker drops the stale section key —
+    // the quote is visible for exactly the turn it was sent on.
+    const extraSections = req.knowledgeRefs?.length
+      ? { [KNOWLEDGE_REFS_SECTION_KEY]: formatKnowledgeRefsSection(req.knowledgeRefs) }
+      : undefined
+    if (extraSections) {
+      await applySessionCapabilities(req.sessionFile, req.capabilities, { extraSections })
+    } else {
+      await applySessionCapabilities(req.sessionFile, req.capabilities)
+    }
   }
 
   registerHandler('ipc:capabilities.catalog', async () => {

@@ -14,7 +14,7 @@ export function useComposerKeyDown(opts: {
   attachments: unknown[]
   fileCompletion: {
     show: boolean
-    entries: WorkspaceFsSearchEntry[]
+    entries: readonly unknown[]
     selectedIdx: number
     setSelectedIdx: (fn: (index: number) => number) => void
     acceptSelected: () => void

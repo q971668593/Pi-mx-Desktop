@@ -55,6 +55,10 @@ import { useComposerAttachments } from './use-composer-attachments'
 import { useComposerKeyDown } from './use-composer-keydown'
 import { useComposerFileSearch } from './use-composer-file-search'
 import { ComposerFilePopover } from './composer-file-popover'
+import { useComposerKbSearch } from './use-composer-kb-search'
+import { ComposerKbPopover } from './composer-kb-popover'
+import { useKbComposerInsert, loadKbChip } from '@renderer/features/knowledge/kb-composer'
+import { insertAttachmentAtCursor } from './attachments'
 import { ComposerAgentActivity } from './composer-agent-activity'
 import { isSubagentSessionPreview } from '@renderer/lib/subagent-session-preview'
 import { switchSessionInPlace } from '@renderer/lib/activate-workspace'
@@ -368,6 +372,30 @@ export function Composer() {
     onAccepted: updateFromEditor,
   })
 
+  const kbSearch = useComposerKbSearch({
+    editorRef,
+    revision: editorRevision,
+    workspaceRoot: currentWorkspace,
+    enabled: isActive && canSendMessages,
+    onAccepted: updateFromEditor,
+  })
+
+  // Panel "quote into this message" hand-off: the store parks the entry, we read it and drop
+  // a kb chip at the caret. consuming even on failure so a stale entry can not loop.
+  const pendingKbInsert = useKbComposerInsert((s) => s.pending)
+  useEffect(() => {
+    if (!pendingKbInsert || !isActive) return
+    const el = editorRef.current
+    useKbComposerInsert.getState().consume()
+    if (!el) return
+    void loadKbChip(pendingKbInsert.scope, pendingKbInsert.projectRoot ?? currentWorkspace ?? undefined, pendingKbInsert.folderName).then((meta) => {
+      if (!meta || !el.isConnected) return
+      insertAttachmentAtCursor(el, meta)
+      updateFromEditor()
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKbInsert?.nonce, isActive])
+
   const { sendCurrent, handleSend, runComposerAbort, handleAbort } = useComposerSend({
     editorRef,
     text,
@@ -509,15 +537,24 @@ export function Composer() {
     editorRef,
     text,
     attachments,
-    fileCompletion: {
-      show: fileSearch.show,
-      entries: fileSearch.entries,
-      selectedIdx: fileSearch.selectedIdx,
-      setSelectedIdx: fileSearch.setSelectedIdx,
-      acceptSelected: fileSearch.acceptSelected,
-      dismiss: fileSearch.dismiss,
-    },
-    showPopover: slash.showPopover && !fileSearch.show,
+    fileCompletion: kbSearch.show
+      ? {
+          show: true,
+          entries: kbSearch.entries,
+          selectedIdx: kbSearch.selectedIdx,
+          setSelectedIdx: kbSearch.setSelectedIdx,
+          acceptSelected: kbSearch.acceptSelected,
+          dismiss: kbSearch.dismiss,
+        }
+      : {
+          show: fileSearch.show,
+          entries: fileSearch.entries,
+          selectedIdx: fileSearch.selectedIdx,
+          setSelectedIdx: fileSearch.setSelectedIdx,
+          acceptSelected: fileSearch.acceptSelected,
+          dismiss: fileSearch.dismiss,
+        },
+    showPopover: slash.showPopover && !fileSearch.show && !kbSearch.show,
     filteredCommands: slash.filteredCommands,
     selectedIdx: slash.selectedIdx,
     setSelectedIdx: slash.setSelectedIdx,
@@ -565,8 +602,17 @@ export function Composer() {
         setSelectedIdx={fileSearch.setSelectedIdx}
         onAccept={fileSearch.acceptEntry}
       />
+      <ComposerKbPopover
+        show={kbSearch.show}
+        loading={kbSearch.loading}
+        anchorRef={slashPopoverAnchorRef}
+        entries={kbSearch.entries}
+        selectedIdx={kbSearch.selectedIdx}
+        setSelectedIdx={kbSearch.setSelectedIdx}
+        onAccept={kbSearch.acceptEntry}
+      />
       <ComposerSlashPopover
-        show={slash.showPopover && !fileSearch.show}
+        show={slash.showPopover && !fileSearch.show && !kbSearch.show}
         anchorRef={slashPopoverAnchorRef}
         text={text}
         filteredCommands={slash.filteredCommands}

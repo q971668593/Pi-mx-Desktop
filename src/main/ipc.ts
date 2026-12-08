@@ -35,6 +35,7 @@ import { registerTeamBoardHandlers } from './ipc/handlers/team-board'
 import { registerImageGenHandlers } from './ipc/handlers/image-gen'
 import { registerPurgeHandlers } from './ipc/handlers/purge'
 import { registerFeedbackHandlers } from './ipc/handlers/feedback'
+import { registerKnowledgeBaseHandlers } from './ipc/handlers/knowledge-base'
 import { registerDelegateHandlers } from './ipc/handlers/delegate'
 import { registerMagpieQuotaHandlers } from './ipc/handlers/magpie-quotas'
 import { registerSessionCliHandlers } from './ipc/handlers/session-cli'
@@ -88,6 +89,7 @@ export function registerAllHandlers(): void {
   registerLinkHandlers()
   registerPurgeHandlers()
   registerFeedbackHandlers()
+  registerKnowledgeBaseHandlers()
   registerDelegateHandlers()
   registerMagpieQuotaHandlers()
   registerSessionCliHandlers()

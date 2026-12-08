@@ -44,11 +44,7 @@ export function registerFeedbackHandlers(): void {
       context: req?.context,
     })
     if (!lesson) return { ok: false, error: 'empty_text' }
-    // 手动记的创建即 kept（见 addLesson），不跑模型判断：
-    // 直接落库返回，再跑一次最长 60s 的判断只会把弹窗卡在 busy 上。
-    if (lesson.source === 'manual') {
-      return { ok: true, lesson, counts: pendingLessonCount() }
-    }
+    // 手动和自动统一走判断：手动也不再直留 kept，一次性抱怨会在这里被判掉。
     if (lesson.status !== 'pending') {
       // 重复上报（一分钟内的同一句）直接返回已有结论，不再浪费一次判断。
       return { ok: true, lesson, counts: pendingLessonCount() }

@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { X } from '@renderer/components/icons'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@renderer/lib/utils'
-import { getAttachmentIcon, type AttachmentMeta } from './attachments'
+import { attachmentTooltipText, getAttachmentIcon, type AttachmentMeta } from './attachments'
 import { ipcClient } from '@renderer/lib/ipc-client'
 import { DelayedTooltip, hideAllDelayedTooltips } from './delayed-tooltip'
 
@@ -28,7 +28,9 @@ function AttachmentChipImpl({
   const Icon = getAttachmentIcon(attachment.kind)
   const isLineRef = attachment.kind === 'line-ref'
   const isThumb = attachment.kind === 'image' && !!previewSrc
+  const isKb = attachment.kind === 'kb'
   const handleOpen = () => {
+    if (isKb) return
     if (isLineRef) {
       // Open file in Files panel when possible
       void import('@renderer/lib/open-workspace-path').then(({ openWorkspaceRelativePath }) => {
@@ -39,9 +41,11 @@ function AttachmentChipImpl({
     void ipcClient.invoke('shell.openPath', { path: attachment.path })
   }
 
-  const tooltip = isLineRef
-    ? `${attachment.path}:${attachment.line ?? ''}${attachment.snippet ? `\n${attachment.snippet}` : ''}`
-    : attachment.path
+  const tooltip = isKb
+    ? attachmentTooltipText(attachment)
+    : isLineRef
+      ? `${attachment.path}:${attachment.line ?? ''}${attachment.snippet ? `\n${attachment.snippet}` : ''}`
+      : attachment.path
 
   if (isThumb) {
     return (
@@ -90,13 +94,14 @@ function AttachmentChipImpl({
       className={cn(
         'attachment-chip inline-flex items-center gap-1.5 rounded-md border border-border/40 bg-[var(--bg-2)]/85 px-2.5 py-1.5 text-[12px] leading-tight text-foreground-secondary',
         isLineRef && 'attachment-chip--line-ref border-primary/25 bg-primary/[0.06]',
-        (openable || isLineRef) && 'cursor-pointer',
+        isKb && 'border-primary/25 bg-primary/[0.06]',
+        (openable || isLineRef) && !isKb && 'cursor-pointer',
         className,
       )}
       onClick={openable || isLineRef ? handleOpen : undefined}
     >
       <Icon className={cn('h-3.5 w-3.5 shrink-0 opacity-65', isLineRef && 'text-primary/80')} strokeWidth={2} />
-      <span className="max-w-[220px] truncate font-mono text-[12px]">{attachment.name}</span>
+      <span className={cn('max-w-[220px] truncate text-[12px]', !isKb && 'font-mono')}>{attachment.name}</span>
       {onRemove && (
         <button
           type="button"

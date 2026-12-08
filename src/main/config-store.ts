@@ -45,6 +45,8 @@ export interface StoreSchema {
   rightPanelPrefs: Record<string, boolean>
   /** 右侧栏 Tab 顺序（panel id 列表） */
   rightPanelOrder: string[]
+  /** 知识库全局库自定义目录；null = 未设置（用默认：跟随安装位置/开发环境 userData） */
+  knowledgeGlobalDir: string | null
   /** 侧栏对话名跟随最新一条用户消息 */
   sessionTitleFollowsLatest: boolean
   /** 个人版提示词注入：写入 APPEND_SYSTEM.md 的标记块 */
@@ -167,6 +169,7 @@ const store = new Store<StoreSchema>({
       'adapter:trellis': false,
     },
     rightPanelOrder: [],
+    knowledgeGlobalDir: null,
     sessionTitleFollowsLatest: false,
     promptInject: { enabled: false, text: '', scope: 'global' },
     promptPolish: { ...DEFAULT_PROMPT_POLISH_CONFIG },

@@ -5,6 +5,7 @@
  *
  * Never touches AgentSession, SessionManager, or session JSONL files.
  */
+import { randomUUID } from 'node:crypto'
 import { splitModelKey } from '@shared/model-routers'
 import { buildPolishPrompt } from '@shared/prompt-polish-prompt'
 import type { PolishLanguage } from '@shared/prompt-polish-codec'
@@ -53,6 +54,8 @@ export interface PolishModelRuntimeLike {
       maxTokens?: number
       temperature?: number
       reasoning?: undefined
+      /** opencode/opencode-go gateway routing header (x-opencode-session). Other providers ignore it. */
+      sessionId?: string
     },
   ) => AsyncIterable<PolishStreamEventLike>
 }
@@ -94,6 +97,17 @@ export class PromptPolishRunError extends Error {
 }
 
 const FAST_MODEL_HINT = /(?:mini|flash|haiku|fast|lite|small|nano|spark|turbo|instant)/i
+
+/**
+ * opencode / opencode-go gateway requires x-opencode-session to route (missing => 400 MissingSessionID).
+ * SDK only sends the header when options.sessionId is set, so polish carries a stable
+ * per-process id. Non-opencode providers ignore it. Same approach as plugin-model.ts.
+ */
+let cachedPolishSessionId: string | null = null
+function getPolishSessionId(): string {
+  if (!cachedPolishSessionId) cachedPolishSessionId = randomUUID()
+  return cachedPolishSessionId
+}
 
 function modelKeyOf(model: PolishModelLike): string {
   return `${model.provider}/${model.id}`
@@ -248,6 +262,8 @@ export async function runPromptPolish(
       // Explicitly omit reasoning so providers honoring `thinkingLevelMap.off` disable thinking;
       // providers that still emit reasoning tokens now have headroom above so text output is never starved.
       reasoning: undefined,
+      // Required for opencode/opencode-go routing (x-opencode-session); ignored elsewhere.
+      sessionId: getPolishSessionId(),
     },
   )
 

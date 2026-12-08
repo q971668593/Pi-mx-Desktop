@@ -4,7 +4,7 @@
 > 事实源：`src/main/**/*.ts` 中的 `registerHandler` / `registerHandlerWithSchema` 调用。
 > 手写文档在 `doc/IPC-CONTRACTS.md`；本文件保证「代码里注册了什么」与「文档里写了什么」不会漂移。
 
-- invoke 通道：**441** 个（唯一）
+- invoke 通道：**453** 个（唯一）
 - main → renderer 事件通道：**13** 个（唯一）
 - 非字面量注册：**0** 处
 - 动态事件通道（通道名非常量，未收录）：**9** 处
@@ -25,6 +25,7 @@
 | `desktop` | 17 |
 | `purge` | 17 |
 | `extensions` | 15 |
+| `knowledge` | 12 |
 | `remote` | 12 |
 | `feedback` | 9 |
 | `grow` | 9 |
@@ -338,6 +339,23 @@
 | `ipc:extensions.syncGitPackages` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
 | `ipc:extensions.translate` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
 | `ipc:extensions.updatePackage` | registerHandler | `src/main/ipc/handlers/extensions.ts` |
+
+### knowledge（12）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:knowledge.archive` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.copy` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.delete` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.ensureLibrary` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.export` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.files` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.import` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.list` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.openInExplorer` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.read` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.save` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
+| `ipc:knowledge.setGlobalDir` | registerHandlerWithSchema | `src/main/ipc/handlers/knowledge-base.ts` |
 
 ### remote（12）
 

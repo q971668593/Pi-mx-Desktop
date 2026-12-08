@@ -194,12 +194,12 @@
   "modelsRefreshed": "Model list refreshed: {{count}} available",
   "modelsRefreshedEmpty": "No models came back — check the model settings",
   "lessonTitle": "Lessons",
-  "lessonHint": "Where you criticized, rejected, or corrected me. Worth-keeping ones stay; the model can fold them into a rule.",
+  "lessonHint": "Only two kinds stay: reusable global rules, or serious red-lines. One-off complaints, secrets and vague moods are dropped.",
   "lessonKeptTitle": "Kept",
   "lessonSelected": "{{count}} selected",
   "lessonOthersTitle": "Pending / ignored",
   "lessonEmpty": "Nothing recorded yet",
-  "lessonEmptyHint": "A note is captured whenever you push back; you can also add one below.",
+  "lessonEmptyHint": "Pushback is filtered first: only reusable or red-line notes stay; you can also add a red-line below.",
   "lessonNoRules": "No rules yet",
   "lessonNoRulesHint": "Select some entries, then hit “Summarize into a rule”.",
   "lessonStatusKept": "Kept",
@@ -224,7 +224,7 @@
   "lessonRuleTitlePh": "Rule title (optional)",
   "lessonSummaryFailed": "Summarize failed — check the model settings and retry",
   "lessonSaveFailed": "Save failed",
-  "lessonManualPlaceholder": "Add one manually: what did you push back on?",
+  "lessonManualPlaceholder": "Add reusable habit or red-line only — skip one-offs",
   "lessonManualAdd": "Record",
   "lessonInstructionPlaceholder": "Extra instruction (optional): how should this rule read?",
   "lessonSummarize": "Summarize into a rule",
@@ -431,5 +431,7 @@
       "cancelled": "Cancelled",
       "failed": "Polish failed"
     }
-  }
+  },
+  "kbHint": "Type /kb to quote a knowledge entry",
+  "kbSearchSelect": "Quote this entry"
 }

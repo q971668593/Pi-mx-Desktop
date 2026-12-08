@@ -178,7 +178,9 @@
     "team": "工作团队",
     "teamDesc": "五角色协作看板：任务泳道拖拽改状态、一键派发后台开工",
     "canvas": "画布",
-    "canvasDesc": "AI 画布：沙盒预览、图表、Markdown、委派树、设备画面与空间画板"
+    "canvasDesc": "AI 画布：沙盒预览、图表、Markdown、委派树、设备画面与空间画板",
+    "knowledge": "知识库",
+    "knowledgeDesc": "项目与全局知识：收录规范、方案与组件，按名称检索并阅读"
   },
   "settings": {
     "title": "设置",
@@ -423,7 +425,9 @@
     "speedUnknownHint": "还没有可用的速度数据；完成一次运行后就会显示。",
     "waiting": "{{count}} 等待",
     "waitingShort": "等待子代理",
-    "delegates": "子代理"
+    "delegates": "子代理",
+    "delegatesNew": "{{count}} agents",
+    "delegatesNewHint": "有 {{count}} 个已完成的子代理待查看，点开看花名册"
   },
   "sessionReload": {
     "success": "已刷新会话数据",

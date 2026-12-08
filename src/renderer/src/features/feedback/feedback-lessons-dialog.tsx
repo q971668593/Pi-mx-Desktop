@@ -34,6 +34,8 @@ export function FeedbackLessonsDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState<'summary' | 'manual' | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [polarity, setPolarity] = useState<'auto' | 'negative' | 'positive'>('auto')
+  // 默认只看“能转规则/雷点”：一次性抱怨太多时一键聚焦有用的，不丢数据只过滤显示。
+  const [onlyUseful, setOnlyUseful] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
@@ -52,7 +54,27 @@ export function FeedbackLessonsDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const kept = useMemo(() => snapshot.lessons.filter((row) => row.status === 'kept'), [snapshot.lessons])
+  const isThunder = (row: Lesson) => row.verdict?.category === '雷点'
+  const hasRuleDraft = (row: Lesson) => !!row.verdict?.rule?.trim()
+  const isUseful = (row: Lesson) => isThunder(row) || hasRuleDraft(row)
+
+  const keptSorted = useMemo(() => {
+    const rows = snapshot.lessons.filter((row) => row.status === 'kept')
+    // 雷点置顶，其次是有规则草稿（能直接转全局规则）的，最后才是普通留存。
+    return [...rows].sort((a, b) => {
+      const au = isUseful(a) ? 0 : 1
+      const bu = isUseful(b) ? 0 : 1
+      if (au !== bu) return au - bu
+      const at = isThunder(a) ? 0 : 1
+      const bt = isThunder(b) ? 0 : 1
+      if (at !== bt) return at - bt
+      return b.createdAt - a.createdAt
+    })
+  }, [snapshot.lessons])
+  const kept = useMemo(
+    () => (onlyUseful ? keptSorted.filter(isUseful) : keptSorted),
+    [keptSorted, onlyUseful],
+  )
   const others = useMemo(
     () => snapshot.lessons.filter((row) => row.status !== 'kept'),
     [snapshot.lessons],
@@ -128,7 +150,16 @@ export function FeedbackLessonsDialog({ onClose }: { onClose: () => void }) {
           <section className="feedback-column" aria-label={t('composer:lessonKeptTitle')}>
             <div className="feedback-column-head">
               <strong>{t('composer:lessonKeptTitle')}</strong>
-              <span>{t('composer:lessonSelected', { count: selected.size })}</span>
+              <button
+                type="button"
+                className={cn('feedback-check', onlyUseful && 'is-on')}
+                aria-pressed={onlyUseful}
+                title="只看能转成全局规则的和雷点，一次性抱怨先藏起来"
+                onClick={() => setOnlyUseful((v) => !v)}
+              >
+                {onlyUseful && <Check size={11} />}
+              </button>
+              <span>{onlyUseful ? `有用 ${kept.length}/${keptSorted.length}` : t('composer:lessonSelected', { count: selected.size })}</span>
             </div>
             <div className="feedback-list">
               {loading && <div className="feedback-empty"><Loader2 className="h-4 w-4 animate-spin" /></div>}
@@ -151,7 +182,20 @@ export function FeedbackLessonsDialog({ onClose }: { onClose: () => void }) {
               ))}
               {others.length > 0 && (
                 <>
-                  <div className="feedback-split">{t('composer:lessonOthersTitle')}</div>
+                  <div className="feedback-split">
+                    <span>{t('composer:lessonOthersTitle')}</span>
+                    <button
+                      type="button"
+                      title="删掉所有已忽略的一次性记录，只留待确认的"
+                      onClick={async () => {
+                        const dropped = others.filter((r) => r.status === 'dropped')
+                        for (const row of dropped) { await deleteLesson(row.id) }
+                        await refresh()
+                      }}
+                    >
+                      清空已忽略
+                    </button>
+                  </div>
                   {others.map((lesson) => (
                     <LessonCard
                       key={lesson.id}
@@ -281,7 +325,11 @@ function LessonCard({ lesson, checked, onToggle, onDelete, onDrop, onKeep }: {
               ? t('composer:lessonStatusPending')
               : t('composer:lessonStatusDropped')}
         </span>
-        {lesson.verdict?.category && <span>{lesson.verdict.category}</span>}
+        {lesson.verdict?.category && (
+          <span className={cn(lesson.verdict.category === '雷点' && 'feedback-thunder')}>
+            {lesson.verdict.category === '雷点' ? '雷点' : lesson.verdict.category}
+          </span>
+        )}
         {lesson.source === 'manual' && <span>{t('composer:lessonManualTag')}</span>}
         <span className="ml-auto">{when}</span>
         {onKeep && <button type="button" onClick={() => void onKeep()}>{t('composer:lessonKeep')}</button>}
@@ -291,6 +339,7 @@ function LessonCard({ lesson, checked, onToggle, onDelete, onDrop, onKeep }: {
         </button>
       </div>
       {verdict?.reason && <p className="feedback-reason">{verdict.reason}</p>}
+      {verdict?.rule?.trim() && <p className="feedback-reason">可转规则：{verdict.rule.trim()}</p>}
       {verdict?.error && <p className="feedback-reason is-error">{t('composer:lessonJudgeFailed')}：{verdict.error}</p>}
     </article>
   )

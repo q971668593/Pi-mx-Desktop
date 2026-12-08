@@ -329,11 +329,20 @@ export const workspaceSandboxDeleteSchema = z.object({
   path: z.string().min(1),
 })
 
+const knowledgeRefSchema = z.object({
+  scope: z.enum(['project', 'global']),
+  folderName: z.string().min(1).max(200),
+  versionHash: z.string().max(128).optional(),
+  content: z.string().max(600_000),
+})
+
 export const promptTextSchema = z.object({
   text: z.string(),
   sessionFile: z.string().optional(),
   /** Session capabilities switched on in the composer; omitted = the session's stored switches. */
   capabilities: z.array(z.enum(CAPABILITY_IDS)).max(8).optional(),
+  /** Knowledge entries quoted in the composer; injected as a one-turn section, never persisted. */
+  knowledgeRefs: z.array(knowledgeRefSchema).max(8).optional(),
 })
 
 /** 立即发送排队消息：只带会话与已开启的能力，队列内容留在 Worker 里。 */
@@ -1020,3 +1029,85 @@ export const kvDeleteSchema = looseRequest({
   namespace: z.string().optional(),
   key: z.string().optional(),
 })
+
+// ── 知识库：条目读写/流转/库配置（T-001 底座）──
+const knowledgeScopeSchema = z.enum(['project', 'global'])
+const knowledgeLocateShape = {
+  scope: knowledgeScopeSchema.optional(),
+  projectRoot: z.string().max(4096).optional(),
+  folderName: z.string().min(1).max(200).optional(),
+  archived: z.boolean().optional(),
+}
+
+export const knowledgeListSchema = looseRequest({
+  projectRoot: z.string().max(4096).optional(),
+  query: z.string().max(500).optional(),
+  includeArchived: z.boolean().optional(),
+  scopes: z.array(knowledgeScopeSchema).max(2).optional(),
+})
+
+export const knowledgeReadSchema = looseRequest(knowledgeLocateShape)
+
+export const knowledgeSaveSchema = looseRequest({
+  scope: knowledgeScopeSchema.optional(),
+  projectRoot: z.string().max(4096).optional(),
+  folderName: z.string().min(1).max(200).optional(),
+  body: z.string().max(1024 * 1024).optional(),
+  tags: z.array(z.string().max(100)).max(24).optional(),
+  summary: z.string().max(500).optional(),
+  conflict: z.enum(['fail', 'overwrite']).optional(),
+  renameFrom: z.string().max(200).optional(),
+  source: z.string().max(500).optional(),
+})
+
+export const knowledgeCopySchema = looseRequest({
+  from: z
+    .object({
+      scope: knowledgeScopeSchema,
+      projectRoot: z.string().max(4096).optional(),
+      folderName: z.string().min(1).max(200),
+      archived: z.boolean().optional(),
+    })
+    .optional(),
+  toScope: knowledgeScopeSchema.optional(),
+  toProjectRoot: z.string().max(4096).optional(),
+  folderName: z.string().max(200).optional(),
+  includeFiles: z.boolean().optional(),
+  conflict: z.enum(['fail', 'overwrite']).optional(),
+})
+
+export const knowledgeArchiveSchema = looseRequest({
+  ...knowledgeLocateShape,
+  archived: z.boolean().optional(),
+})
+
+export const knowledgeDeleteSchema = looseRequest(knowledgeLocateShape)
+
+export const knowledgeImportSchema = looseRequest({
+  scope: knowledgeScopeSchema.optional(),
+  projectRoot: z.string().max(4096).optional(),
+  markdownFile: z.string().max(4096).optional(),
+  sourceDir: z.string().max(4096).optional(),
+  folderName: z.string().min(1).max(200).optional(),
+  conflict: z.enum(['fail', 'overwrite']).optional(),
+})
+
+export const knowledgeExportSchema = looseRequest({
+  ...knowledgeLocateShape,
+  destinationDir: z.string().min(1).max(4096).optional(),
+})
+
+export const knowledgeFilesSchema = looseRequest(knowledgeLocateShape)
+
+export const knowledgeEnsureLibrarySchema = looseRequest({
+  scope: knowledgeScopeSchema.optional(),
+  projectRoot: z.string().max(4096).optional(),
+  usePath: z.string().max(4096).optional(),
+  rememberAsCustom: z.boolean().optional(),
+})
+
+export const knowledgeSetGlobalDirSchema = looseRequest({
+  path: z.string().max(4096).nullable().optional(),
+})
+
+export const knowledgeOpenInExplorerSchema = looseRequest(knowledgeLocateShape)

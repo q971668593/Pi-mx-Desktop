@@ -1,0 +1,118 @@
+{
+  "scope": {
+    "project": "Project",
+    "global": "Global"
+  },
+  "search": {
+    "placeholder": "Search names, tags, summaries",
+    "placeholderBoth": "Searches project and global together",
+    "noResults": "No matching knowledge found",
+    "tryOther": "Try another keyword"
+  },
+  "list": {
+    "archived": "Archived",
+    "empty": "No entries yet",
+    "emptyProjectHint": "Collect this project's specs, plans and components here",
+    "emptyGlobalHint": "Collect cross-project specs, checklists and components here",
+    "newEntry": "New",
+    "browseGlobal": "Browse the global library",
+    "browseProject": "Browse the project library",
+    "refresh": "Refresh",
+    "openLocation": "Open folder location",
+    "showArchived": "Show archived",
+    "hideArchived": "Hide archived"
+  },
+  "setup": {
+    "globalNotConfigured": "The global library has no folder yet",
+    "globalNotConfiguredDesc": "By default it lives next to the install location (a knowledge-base folder beside the app directory) — no C drive usage, and reinstalling to the same location finds it automatically.",
+    "createRecommended": "Create at recommended location",
+    "chooseExisting": "Choose an existing folder",
+    "recommendedAt": "Recommended: {{path}}",
+    "unavailable": "Folder unavailable",
+    "unavailableDesc": "The previously used folder is not reachable right now. Retry, or pick another folder — nothing is recreated empty and nothing is lost.",
+    "retry": "Retry",
+    "rechoose": "Choose another folder",
+    "created": "Knowledge library folder created"
+  },
+  "reader": {
+    "back": "Back",
+    "quote": "Quote into this message",
+    "export": "Export entry",
+    "copyToProject": "Copy to current project",
+    "copyToGlobal": "Promote to global",
+    "archive": "Archive",
+    "restore": "Restore",
+    "delete": "Delete",
+    "rename": "Edit",
+    "readmeMissing": "This entry has no README.md yet",
+    "readmeMissingDesc": "Add notes while ingesting, or create README.md inside the entry folder with an editor.",
+    "readmeTooLarge": "README is too large",
+    "readmeTooLargeDesc": "Notes over 512KB are not meant for panel reading — consider splitting into multiple entries.",
+    "version": "Version",
+    "noSummary": "No summary"
+  },
+  "editor": {
+    "newTitle": "New knowledge entry",
+    "editTitle": "Edit knowledge entry",
+    "ingestTitle": "Save to knowledge base",
+    "name": "Name (folder name)",
+    "namePlaceholder": "e.g. App Store Release Checklist",
+    "nameHint": "The name is the one-line title in the list and the folder name.",
+    "targetScope": "Save to",
+    "targetProject": "Project knowledge base",
+    "targetGlobal": "Global knowledge base",
+    "tags": "Tags",
+    "tagsPlaceholder": "Comma separated, e.g. release, iOS (optional)",
+    "summary": "One-line summary",
+    "summaryPlaceholder": "Helps search matching (optional)",
+    "body": "README content",
+    "bodyPlaceholder": "# What is this\n\n## When to use\n\n## How to use",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "conflictExists": "An entry with this name already exists",
+    "conflictNewVersion": "Overwrite (update the existing entry)",
+    "conflictSaveAs": "Save under a different name",
+    "importMd": "Import Markdown",
+    "importFolder": "Import folder",
+    "needsReadme": "The imported folder has no README.md — a draft is open, add a note and save.",
+    "saved": "Saved to knowledge base",
+    "viewEntry": "View entry"
+  },
+  "copy": {
+    "toProject": "Copy to project library",
+    "toGlobal": "Promote to global",
+    "confirmTitle": "Copy knowledge entry",
+    "includeFiles": "Also copy the collected files (source code etc.)",
+    "includeFilesHintOn": "Copies the README and all collected files",
+    "includeFilesHintOff": "By default only the README is copied, no source files",
+    "confirm": "Copy",
+    "done": "Copied",
+    "needWorkspace": "Open a project first to copy into the project library",
+    "conflictExists": "The target library already has an entry with this name. Overwrite it?"
+  },
+  "export": {
+    "title": "Export entry folder",
+    "desc": "Copies the collected content (README and files) to a location you choose, preserving the directory structure.",
+    "choose": "Pick location & export",
+    "done": "Exported to {{path}}",
+    "exists": "A folder with this name already exists at the destination"
+  },
+  "delete": {
+    "confirmTitle": "Delete knowledge entry",
+    "confirmDesc": "\"{{name}}\" will be permanently deleted, including all files inside it. If you only need it out of the way, archive it instead.",
+    "confirm": "Delete permanently"
+  },
+  "archive": {
+    "done": "Archived",
+    "restored": "Restored",
+    "confirmTitle": "Archive knowledge entry",
+    "confirmDesc": "Archived entries no longer appear in default search and can be restored any time."
+  },
+  "error": {
+    "loadFailed": "Failed to load",
+    "saveFailed": "Failed to save",
+    "libraryUnavailable": "Knowledge library folder unavailable",
+    "generic": "Operation failed, please retry"
+  }
+}

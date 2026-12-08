@@ -65,10 +65,13 @@ describe('DelegateRosterPanel', () => {
     expect(screen.getByText(/bash/)).toBeInTheDocument()
   })
 
-  it('点击成员打开子代理会话预览', async () => {
+  it('点击成员打开子代理会话预览（已完成默认隐藏，需先全部显示）', async () => {
     mockRoster([entry({ runId: 'del_1', state: 'completed' })])
     const onClose = vi.fn()
     render(<DelegateRosterPanel onClose={onClose} />)
+    // 已完成直接隐藏：先看到隐藏提示
+    await waitFor(() => expect(screen.getByText(/已隐藏|hidden/)).toBeInTheDocument())
+    fireEvent.click(screen.getByText(/^全部显示$|^Show all$/))
     await waitFor(() => expect(screen.getByText(/看代码/)).toBeInTheDocument())
     fireEvent.click(screen.getByText(/看代码/))
     await waitFor(() => expect(mocks.openDelegateSessionPreview).toHaveBeenCalledTimes(1))
@@ -76,10 +79,16 @@ describe('DelegateRosterPanel', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('隐藏单个已完成成员，「全部显示」恢复', async () => {
+  it('已完成默认隐藏，「全部显示」恢复后可再隐藏', async () => {
     mockRoster([entry({ runId: 'del_1', state: 'completed', activity: undefined })])
     render(<DelegateRosterPanel onClose={() => {}} />)
+    // 默认直接隐藏
+    await waitFor(() => expect(screen.getByText(/已隐藏|hidden/)).toBeInTheDocument())
+    expect(screen.queryByText(/看代码/)).toBeNull()
+    // 全部显示后可见
+    fireEvent.click(screen.getByText(/^全部显示$|^Show all$/))
     await waitFor(() => expect(screen.getByText(/看代码/)).toBeInTheDocument())
+    // 再隐藏单个
     fireEvent.click(screen.getByText(/^隐藏$|^Hide$/))
     await waitFor(() => expect(screen.queryByText(/看代码/)).toBeNull())
     expect(screen.getByText(/已隐藏|hidden/)).toBeInTheDocument()

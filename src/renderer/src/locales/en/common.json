@@ -181,7 +181,9 @@
     "team": "Team",
     "teamDesc": "Five-role board: drag lanes to change status, dispatch roles in background",
     "canvas": "Canvas",
-    "canvasDesc": "AI canvas: sandbox previews, charts, markdown, delegation trees, device streams & spatial boards"
+    "canvasDesc": "AI canvas: sandbox previews, charts, markdown, delegation trees, device streams & spatial boards",
+    "knowledge": "Knowledge",
+    "knowledgeDesc": "Project & global knowledge base: collect specs, plans and components"
   },
   "settings": {
     "title": "Settings",
@@ -429,7 +431,9 @@
     "speedUnknownHint": "No speed data yet; it appears after the first completed run.",
     "waiting": "{{count}} waiting",
     "waitingShort": "Waiting for sub-agents",
-    "delegates": "Sub-agents"
+    "delegates": "Sub-agents",
+    "delegatesNew": "{{count}} agents",
+    "delegatesNewHint": "{{count}} finished sub-agents to review — open the roster"
   },
   "sessionReload": {
     "success": "Session data refreshed",

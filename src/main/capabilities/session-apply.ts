@@ -75,11 +75,11 @@ export interface ApplyCapabilitiesResult {
 export async function applySessionCapabilities(
   sessionFile: string | undefined,
   requested?: readonly string[] | null,
-  opts?: { liveOnly?: boolean },
+  opts?: { liveOnly?: boolean; extraSections?: Record<string, string> },
 ): Promise<ApplyCapabilitiesResult> {
   const capabilities = await resolveSessionCapabilities(sessionFile, requested)
   noteBrowserTarget(sessionFile, capabilities)
-  const sections = capabilitySectionMap(capabilities)
+  const sections = { ...capabilitySectionMap(capabilities), ...(opts?.extraSections ?? {}) }
   const tools = capabilityToolFamilies(capabilities)
   if (opts?.liveOnly) {
     const applied = await workerManager.setCapabilitiesLive(sections, tools, sessionFile)

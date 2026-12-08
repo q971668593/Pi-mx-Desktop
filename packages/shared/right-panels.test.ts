@@ -28,10 +28,14 @@ describe('defaultCoreRightPanelPrefs', () => {
       'team',
       'terminal',
       'browser',
+      'canvas',
       'run',
       'review',
       'context',
       'tree',
+      'worktrees',
+      'github',
+      'knowledge',
     ])
   })
 })
@@ -54,10 +58,14 @@ describe('normalizeRightPanelOrder', () => {
       'team',
       'terminal',
       'browser',
+      'canvas',
       'run',
       'review',
       'context',
       'tree',
+      'worktrees',
+      'github',
+      'knowledge',
     ])
   })
 })

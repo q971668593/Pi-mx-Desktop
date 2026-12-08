@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { LessonVerdict } from './lesson-judge'
+import { redactSecrets } from './lesson-judge'
 
 /**
  * 教训档案（「负面提示词」的素材库）。
@@ -180,7 +181,9 @@ export function addLesson(input: {
   source?: 'auto' | 'manual'
   context?: Lesson['context']
 }): Lesson | null {
-  const text = String(input.text || '').trim().slice(0, 2000)
+  // 密钥先打码再存：档案不能变成泄漏库。打码后为空的直接拒掉。
+  const raw = String(input.text || '').trim().slice(0, 2000)
+  const text = redactSecrets(raw).trim().slice(0, 2000)
   if (!text) return null
   const data = read()
   // 同一句话一分钟内不重复记（自动抓取容易重复触发）
@@ -193,20 +196,20 @@ export function addLesson(input: {
     // 旧 verdict 必须清空：留着「不值得/失败」的结论会和 kept 打架，前端展示理由时自相矛盾。
     if (input.source === 'manual' && duplicate.source !== 'manual') {
       const { verdict: _dropped, ...rest } = duplicate
-      const upgraded: Lesson = { ...rest, source: 'manual', status: 'kept' }
+      const upgraded: Lesson = { ...rest, source: 'manual', status: 'pending' }
       write({ ...data, lessons: data.lessons.map((row) => (row.id === duplicate.id ? upgraded : row)) })
       return upgraded
     }
     return duplicate
   }
-  // 手动记的从创建起就是「已留存」：不跑模型判断（feedback.ts 里 manual 直接落库），
+  // 手动和自动统一先 pending、走判断才留：只有 worth 或雷点才进已留存，否则 dropped。
   // 状态必须与 60s 内重复上报走升格路径的结果一致，否则新记的掉进「待确认」还选不进总结材料。
   const isManual = input.source === 'manual'
   const lesson: Lesson = {
     id: randomUUID(),
     createdAt: Date.now(),
     text,
-    status: isManual ? 'kept' : 'pending',
+    status: 'pending',
     source: isManual ? 'manual' : 'auto',
     context: input.context,
   }
@@ -219,9 +222,9 @@ export function applyLessonVerdict(id: string, verdict: LessonVerdict): Lesson |
   const data = read()
   const target = data.lessons.find((row) => row.id === id)
   if (!target) return null
-  // 用户手动记的一律留下；自动抓的要模型说值得才留。
+  // 只有模型说值得（雷点会在判断里直接给 worth=true）才留；手动不再直留。
   const failSoft = !!verdict.error
-  const status: LessonStatus = verdict.worth || target.source === 'manual'
+  const status: LessonStatus = verdict.worth
     ? 'kept'
     : failSoft
       ? 'pending'

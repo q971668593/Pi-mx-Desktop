@@ -117,7 +117,7 @@ export function WorkspaceFilesPanel() {
     if (!filesPreviewChatExpand || rightPanelCollapsed) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="menu"]')) return
+      if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="menu"], [data-file-find]')) return
       event.preventDefault()
       event.stopPropagation()
       exitExpandedPreview()
