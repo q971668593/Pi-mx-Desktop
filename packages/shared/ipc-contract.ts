@@ -143,7 +143,15 @@ export interface ModelListRequest {
 }
 export interface ModelListResponse { models: ModelInfo[] }
 export type ModelReloadRequest = Record<string, never>
-export interface ModelReloadResponse { ok: boolean; models: ModelInfo[]; error?: string }
+export interface ModelReloadResponse {
+  ok: boolean
+  models: ModelInfo[]
+  error?: string
+  /** ok:true 时远端目录（pi.dev）刷新也可能失败——那时列表来自旧缓存，必须让界面能警告。 */
+  catalogRefreshError?: string | null
+  /** SDK 侧部分 provider 刷新异常（如过期登录），不阻断但值得提示。 */
+  catalogRefreshWarnings?: string[]
+}
 export interface ModelSetRequest {
   sessionId: string
   sessionFile?: string

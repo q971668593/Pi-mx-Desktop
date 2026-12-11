@@ -4,7 +4,7 @@
 > 事实源：`src/main/**/*.ts` 中的 `registerHandler` / `registerHandlerWithSchema` 调用。
 > 手写文档在 `doc/IPC-CONTRACTS.md`；本文件保证「代码里注册了什么」与「文档里写了什么」不会漂移。
 
-- invoke 通道：**453** 个（唯一）
+- invoke 通道：**454** 个（唯一）
 - main → renderer 事件通道：**13** 个（唯一）
 - 非字面量注册：**0** 处
 - 动态事件通道（通道名非常量，未收录）：**9** 处
@@ -59,6 +59,7 @@
 | `kv` | 3 |
 | `notifications` | 3 |
 | `review` | 3 |
+| `rewind` | 3 |
 | `routers` | 3 |
 | `snapshot` | 3 |
 | `adapters` | 2 |
@@ -67,7 +68,6 @@
 | `capabilities` | 2 |
 | `commands` | 2 |
 | `magpie` | 2 |
-| `rewind` | 2 |
 | `rightPanels` | 2 |
 | `settings` | 2 |
 | `slash` | 2 |
@@ -715,6 +715,14 @@
 | `ipc:review.stageHunks` | registerHandlerWithSchema | `src/main/ipc/handlers/review.ts` |
 | `ipc:review.unstageHunks` | registerHandlerWithSchema | `src/main/ipc/handlers/review.ts` |
 
+### rewind（3）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:rewind.checkpoints` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:rewind.restoreWorkspace` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+| `ipc:rewind.runCommand` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
+
 ### routers（3）
 
 | 通道 | 注册方式 | 注册位置 |
@@ -772,13 +780,6 @@
 | --- | --- | --- |
 | `ipc:magpie.quotas` | registerHandler | `src/main/ipc/handlers/magpie-quotas.ts` |
 | `ipc:magpie.statusline` | registerHandler | `src/main/ipc/handlers/magpie-quotas.ts` |
-
-### rewind（2）
-
-| 通道 | 注册方式 | 注册位置 |
-| --- | --- | --- |
-| `ipc:rewind.checkpoints` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
-| `ipc:rewind.runCommand` | registerHandlerWithSchema | `src/main/ipc/handlers/session.ts` |
 
 ### rightPanels（2）
 

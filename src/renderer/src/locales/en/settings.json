@@ -1170,7 +1170,9 @@
       "toastLoggedOut": "Signed out of {{provider}}",
       "keepAtLeastOne": "Keep at least 1 model enabled",
       "toastBatchEnabled": "Enabled {{count}} model(s)",
-      "toastBatchDisabled": "Disabled {{count}} model(s)"
+      "toastBatchDisabled": "Disabled {{count}} model(s)",
+      "catalogRefreshFailed": "Remote model catalog refresh failed; the list may be stale: {{error}}. Check your network/proxy and retry.",
+      "catalogRefreshWarnings": "Some provider catalogs failed to refresh: {{warnings}}"
     },
     "addCustomInline": "Add custom model \"{{id}}\"",
     "autocompletePlaceholder": "Type a model name to autocomplete (models.dev / endpoint / SDK)…",

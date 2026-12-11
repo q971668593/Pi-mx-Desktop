@@ -90,3 +90,37 @@ export function listRewindCheckpoints(cwd: string, sessionId?: string): RewindCh
   out.sort((a, b) => b.timestamp - a.timestamp)
   return out
 }
+
+/** 检查点 commit 正文里的扩展元数据（恢复工作区时需要）。 */
+export type RewindCheckpointMeta = {
+  /** 快照时刻已存在的未跟踪文件（恢复时不能动） */
+  preexistingUntrackedFiles: string[]
+  skippedLargeFiles: string[]
+  skippedLargeDirs: string[]
+}
+
+/** 读单个检查点 commit 正文的 untracked 元数据。读不到时返回 null（恢复侧按空表处理）。 */
+export function readCheckpointMeta(cwd: string, refName: string): RewindCheckpointMeta | null {
+  const safeRef = refName.replace(/[^\w\-.\/]/g, '')
+  if (!safeRef) return null
+  const r = runGit(cwd, ['log', '-1', '--format=%B', `${REF_PREFIX}${safeRef}`], {
+    timeout: 5000,
+    maxBuffer: 1024 * 1024,
+  })
+  if (!r.ok || !r.stdout) return null
+  const parseJsonList = (key: string): string[] => {
+    const m = r.stdout.match(new RegExp(`^${key} (\\[.*\\])$`, 'm'))
+    if (!m) return []
+    try {
+      const arr = JSON.parse(m[1])
+      return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  }
+  return {
+    preexistingUntrackedFiles: parseJsonList('untracked'),
+    skippedLargeFiles: parseJsonList('largeFiles'),
+    skippedLargeDirs: parseJsonList('largeDirs'),
+  }
+}

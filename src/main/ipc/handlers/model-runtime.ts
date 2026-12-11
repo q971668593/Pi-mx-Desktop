@@ -177,14 +177,20 @@ export function registerModelRuntimeHandlers(): void {
     // 订阅制 provider（opencode-go 等）的新模型走远端目录（pi.dev），SDK 侧有 4 小时
     // 节流缓存：不带 force 的 refresh() 会直接沿用缓存。手动重载是用户显式动作，
     // 先强制刷一次远端目录（失败也不阻断，只用缓存继续列），再列可用模型。
+    // 关键点：失败信息必须随返回值带回渲染层。以前这里只 console.warn，用户根本不知道
+    // 目录刷新失败，看到的只是「模型一直没更新」——错误文本全链路无人读取。
+    let catalogRefreshError: string | null = null
+    let catalogRefreshWarnings: string[] = []
     try {
-      await sessionPreviewProcess.packageOp<{ warnings?: string[] }>({
+      const refreshRes = await sessionPreviewProcess.packageOp<{ warnings?: string[] }>({
         op: 'refreshModels',
         cwd: workerManager.cwd || configStore.get('currentProject') || process.cwd(),
         agentDir: resolveActiveAgentDir(),
       })
+      catalogRefreshWarnings = Array.isArray(refreshRes?.warnings) ? refreshRes.warnings : []
     } catch (error) {
       console.warn('[IPC] model.reload catalog refresh failed (using cache):', error)
+      catalogRefreshError = errorMessage(error) || 'catalog_refresh_failed'
     }
     try {
       const models = await listModelsOffThread('available')
@@ -201,6 +207,8 @@ export function registerModelRuntimeHandlers(): void {
           managedBy: m.managedBy,
           auth: m.auth,
         })),
+        catalogRefreshError,
+        catalogRefreshWarnings,
       }
     } catch (error) {
       return { ok: false, models: [], error: errorMessage(error) || 'model_reload_failed' }

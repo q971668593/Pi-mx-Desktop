@@ -414,3 +414,84 @@ SDK 段落的 `model.auth.providers` 是**惰性加载**的：展开 SDK 供应�
 - 单测 `git-worktree-ops.test.ts` 新增 1 例：分身里挂 junction（`symlink(..., 'junction')`）再删，断言目录消失且链接目标文件完好。
 
 **验收（main 实测）**：`vitest` 6/6 ✅｜`tsc node` ✅ 0｜`eslint` ✅ 0｜`test:scripts` 98 文件 299 ✅
+
+---
+
+## 远端模型目录代理修复 + 刷新失败警告（用户报 opencode-go 拉不到新模型）
+
+- 根因：SDK 目录刷新（pi.dev/api/models）用裸 Node fetch，不走系统代理；直连被掐断时静默沿用 `~/.pi/agent/models-store.json` 旧缓存，错误文本全链路无人读取（`model.reload` 只 console.warn）。
+- 改动：
+  1. 新增 `src/main/proxy-env.ts`：app ready 后 `session.resolveProxy('https://pi.dev')` 探测系统代理；`envForForkedNodeProcess()` 给 fork 注入 `NODE_USE_ENV_PROXY=1` + `HTTP(S)_PROXY` + `NO_PROXY`（localhost 绕行）；用户自配代理时只开开关不覆盖。
+  2. `session-preview-process.ts` / `worker-manager-pool.ts` 的 `utilityProcess.fork` 传 `env`（Node 24 undici 原生支持环境代理）。
+  3. `ipc:model.reload` 返回值加 `catalogRefreshError`/`catalogRefreshWarnings`（失败不再静默）。
+  4. `available-models-cache.ts` 记录 `getLastCatalogRefreshInfo()`；设置页两处刷新入口成功后弹 `catalogRefreshFailed`/`catalogRefreshWarnings` toast（8s），i18n zh/en 已补。
+  5. `gen:ipc` 后 453 invoke 通道。
+- 用户侧临时手动修复已做：`models-store.json` 里 opencode-go 目录已从 12-01 旧版（29 个）替换为 12-10 最新（34 个，含 muse-ember-1.1-free），备份 `models-store.json.bak-dec10`。
+
+**验收（main 实测）**
+
+| 命令 | 结果 |
+|---|---|
+| `tsc web` / `tsc node` | ✅ 0 |
+| `eslint`（9 个改动文件） | ✅ 0 error；全仓 1232 errors 与 HEAD 基线完全一致（存量非本次引入） |
+| `test:scripts` | ✅ 100 文件 308 通过 |
+| `vitest` 全量 | 41 失败与 HEAD 基线相同（`conf` 缺 projectName 环境问题，stash 对照实验证实非本次引入） |
+| Node 环境代理直测 | ✅ `NODE_USE_ENV_PROXY=1` + `HTTPS_PROXY=http://127.0.0.1:7897` 下 pi.dev 返回 200 |
+
+---
+
+## 破甲菜单 UI 重设计 + 会话回退时恢复工作区文件（用户 m00561 两项）
+
+### 破甲菜单重设计
+
+- `src/renderer/src/features/composer/composer-purge-toggle.tsx` 重写：
+  - 胶囊拆分：左侧盾牌+标签单击切开关，右侧分隔线+ChevronDown 开菜单（替代原先的裸「▾」字符）；
+  - 菜单升级为 240px 卡片：头部状态区（琥珀色圆点 + 「破甲生效中/未启用」+ 「本会话」徽标 + 当前档位副行「继承自全局」）、选项行改为 图标+标题+说明副行（跟随全局/完全破甲=移除全部行为约束/保留规则=保留项目规则与安全底线/关闭），选中态用琥珀色标题+Check 图标，行高从单行 22px 升为两行富行；
+  - 分组：「跟随全局」与三个覆盖项之间分隔线；
+  - Esc/失焦关闭菜单。
+- i18n `composer.json` zh/en 补 9 个键（descInheritOn/descInheritOff/descFull/descStandard/descOff/stateOn/stateOff/stateOverride/stateInherited）。
+
+### 会话回退时恢复工作区文件
+
+- 快照来源：pi-rewind@0.5.0（MIT, arpagon）打进安装包内置加载——`resources/pi-rewind/`（裁剪版入口 `index.ts`：只保留检查点写入 hook，去掉 TUI 命令/快捷键/status/上游 `session_before_tree` 恢复钩子，上游恢复用 `git reset --hard` 破坏性太强）；`electron-builder.yml` extraResources +1；`builtin-extensions.ts` 加入 worker 加载列表（无开关——纯被动安全网）。检查点：session 开始 1 个 resume 快照 + 每个有文件改动的轮次结束 1 个 turn 快照（git tree 对象，含未跟踪文件，`refs/pi-checkpoints/*`，跳过 >10MiB 文件/≥200 文件目录/ignored 目录）。
+- 恢复实现 `src/main/session-snapshot-restore.ts`（温和版，替代上游 reset --hard）：
+  - 选点：不晚于目标消息 timestamp 的最晚检查点（turn_end 第 K 轮的快照含第 K 轮改动 ⇒ 回退到第 T 条用户消息前正确语义）；
+  - 对比：快照 tree vs `ls-files --cached --others` 当前全集——内容不同/被删文件逐字节写回（复用 `restoreFileFromTree`，字节级、路径逃逸拒绝）；快照后新增文件进回收站（shell.trashItem，可恢复）；快照时刻已存在的未跟踪文件（commit message `untracked` 行）与 ignored 目录（node_modules 等）、>10MiB 文件不动；已跟踪文件 SHA 一致短路跳过；
+  - 不动 git index/HEAD——恢复后用户在源代码管理里自行决定提交/丢弃。
+- 链路：`src/main/session-file-meta.ts` 新增 `readEntryTimestampFromFile`（行扫描命中即停，ISO timestamp→ms）；`pi-rewind-read.ts` 新增 `readCheckpointMeta`（解析 `untracked`/`largeFiles`/`largeDirs` JSON 行）；IPC `ipc:rewind.restoreWorkspace`（schemas + handler，`gen:ipc` 后 454 通道）；渲染层 `session-rewind.ts` navigateTree 成功后异步调用并 toast 明确反馈（还原 N 个文件/新增文件已进回收站/无快照仅回退对话/无改动）。
+- `resources/pi-rewind/src/{index,commands,ui}.ts` 已删（TUI 部分不需要），保留 core.ts/state.ts 上游原文。
+
+**验收（main 实测）**
+
+| 命令 | 结果 |
+|---|---|
+| `tsc web` / `tsc node` | ✅ 0 |
+| `eslint`（8 个改动文件） | ✅ 0 error |
+| `test:scripts` | ✅ 100 文件 308 通过 |
+| `session-snapshot-restore.test.ts`（真实 git 仓库集成） | ✅ 3/3：修改还原/删除重建/新增进回收站/快照前用户文件不动/node_modules 不动/非法 SHA 拒绝 |
+| `builtin-extensions.test.ts` | ✅ 已按新行为更新（pi-rewind 无开关恒加载） |
+| `vitest` 全量 | 40 失败（基线 41 减 1 = 修好 builtin-extensions 那例，其余与 HEAD 基线相同，非本次引入） |
+
+---
+
+## 2026-12-11 全仓审查 + 电脑控制根因修复
+
+### 电脑控制「慢 + 黑屏 + 抢鼠标」根因 ✅
+
+- **根因**：`src/main/pi-packages-sync.ts:122` 把 `pi-agent-computer-use` 钉在 `@0.1.5`，用户 `settings.json` 同步被钉住。**后台输入（不抢鼠标/键盘/焦点）是 0.2.0（2026-11-24）才引入的特性**——0.1.5 的所有输入都走前台抢占，窗口被反复 raise/focus，这就是"慢、抢鼠标、屏幕闪黑"的来源。0.2.x 另有前台回退串行化、agent 光标、窗口 claim 仲裁。
+- **处置**：`pi-packages-sync.ts` 版本钉升到 `npm:pi-agent-computer-use@0.2.5`；用户 `settings.json` 同步更新（备份 `settings.json.bak-cu025`）；`~/.pi/agent/npm` 已实际 npm install 到 0.2.5（native runtime cua-driver 0.73.1 就位、sharp 加载正常）。
+- **生效条件**：本会话 worker 内存里还是 0.1.5 代码，需**重启 Pi mx** 后新驱动才接管。
+- **注意**：0.2.x 新驱动有严格 runtime pin 校验，旧进程持有的驱动必须先退出（本次已 kill 旧 cua-driver.exe）。
+
+### 全仓审查实修项 ✅
+
+1. `src/main/pi-resources-editor.ts`：`SKILL.md`/`.md` 读取失败（坏 symlink、EISDIR、权限拒绝）会中断整轮 skills 扫描 → 已加 per-entry try/catch 跳过。回归测试 `src/main/pi-resources-editor.test.ts`（SKILL.md 是目录的 EISDIR 场景）通过。
+2. `src/main/config-store.ts`：vitest/node 环境没有 Electron app，electron-store 推不出 cwd → `Please specify the projectName option` 硬崩（传染一切间接 import 它的测试）。补 `projectName: 'pi-desktop'`（类型断言绕过 electron-store 的 Except 类型收窄，生产 cwd 仍由 userData 决定）。修复后全套测试日志中该类崩溃归零。
+
+### 存量测试债（HEAD 基线 41 failed，stash 对照实验证实非本次引入，记录待清理）
+
+21 个文件 41 例：`packages/shared/right-panels.test.ts`、`src/main/__tests__/sdk-resolve.test.ts`(7)、`worker-host.test.ts`(8)、`src/main/ipc/handlers/magpie-quotas.test.ts`(4)、`src/main/wsl/async-startup.test.ts`(4)、`src/renderer` 侧 composer×3 / timeline×2 / questionnaire-dock / team-board / purge-settings / workbench-chrome 等。形态多为 i18n key 未渲染（测试环境缺资源加载）、role/textbox 选择器过时、scrollIntoView 时序。属测试腐坏为主，建议独立任务逐文件修。
+
+### 门禁
+
+- `tsc` node/web 0 error；eslint 改动文件 0 error；`test:scripts` 308 pass 0 fail；`test:unit` 41 failed = HEAD 基线同数同集（对照实验 ×3），本次改动 0 新增失败。

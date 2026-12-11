@@ -21,6 +21,7 @@ import { saveModelsConfigDraft } from './save-models-config'
 import {
   ensureAvailableModels,
   forceReloadAvailableModels,
+  getLastCatalogRefreshInfo,
   invalidateAvailableModels,
   peekAvailableModels,
   prefetchAvailableModels,
@@ -653,6 +654,17 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
     toast.success(t('models.addedModels', { count: ids.length }))
   }
 
+  /** 重载成功后检查远端目录刷新结果：失败/有部分 provider 鉴权警告时明确弹出来。 */
+  const toastCatalogRefreshOutcome = () => {
+    const info = getLastCatalogRefreshInfo()
+    if (!info) return
+    if (info.error) {
+      toast.error(t('models.workbench.catalogRefreshFailed', { error: info.error }), { duration: 8000 })
+    } else if (info.warnings.length > 0) {
+      toast.warning(t('models.workbench.catalogRefreshWarnings', { warnings: info.warnings.join('；') }), { duration: 8000 })
+    }
+  }
+
   const handleReloadProviderModels = (pid: string) => {
     setReloadingProviderId(pid)
     void forceReloadAvailableModels()
@@ -661,6 +673,7 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
         const list = snapshot?.models || []
         setSettingsModels(list)
         const count = list.filter((m: { provider?: string }) => m.provider === pid).length
+        toastCatalogRefreshOutcome()
         toast.success(t('models.workbench.reloadedSubscriptionModels', { provider: pid, count }))
       })
       .catch((e: unknown) => toast.error(e instanceof Error ? e.message : String(e)))
@@ -685,6 +698,7 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
             setDraft(cloneConfig(cfg))
           }
         }
+        toastCatalogRefreshOutcome()
         toast.success(t('models.localCatalogRefreshed'))
       })
       .catch((e: unknown) => toast.error(e instanceof Error ? e.message : String(e)))

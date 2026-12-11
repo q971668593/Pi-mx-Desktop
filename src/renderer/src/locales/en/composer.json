@@ -383,7 +383,16 @@
     "menuStandard": "Keep rules",
     "menuOff": "Off",
     "tierFull": "Full",
-    "tierStandard": "Std"
+    "tierStandard": "Std",
+    "descInheritOn": "Global: on{{tier}}",
+    "descInheritOff": "Global: off",
+    "descFull": "Strip all behavioral constraints, maximum freedom",
+    "descStandard": "Purge but keep project rules and safety floor",
+    "descOff": "Do not use purge prompts in this session",
+    "stateOn": "Purge active",
+    "stateOff": "Purge inactive",
+    "stateOverride": "Session",
+    "stateInherited": "inherited from global"
   },
   "steerTurn": "Steer now",
   "steerTurnHint": "Guide the current turn (Enter)",

@@ -316,6 +316,7 @@ export const IPC_INVOKE_CHANNELS = [
   'ipc:review.stageHunks',
   'ipc:review.unstageHunks',
   'ipc:rewind.checkpoints',
+  'ipc:rewind.restoreWorkspace',
   'ipc:rewind.runCommand',
   'ipc:rightPanels.catalog',
   'ipc:rightPanels.saveLayout',

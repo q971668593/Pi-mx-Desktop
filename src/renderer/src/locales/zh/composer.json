@@ -383,7 +383,16 @@
     "menuStandard": "保留规则",
     "menuOff": "关闭",
     "tierFull": "完全",
-    "tierStandard": "规则"
+    "tierStandard": "规则",
+    "descInheritOn": "当前全局：开启{{tier}}",
+    "descInheritOff": "当前全局：关闭",
+    "descFull": "移除全部行为约束，最大自由度",
+    "descStandard": "破甲但保留项目规则与安全底线",
+    "descOff": "本会话不使用破甲提示词",
+    "stateOn": "破甲生效中",
+    "stateOff": "破甲未启用",
+    "stateOverride": "本会话",
+    "stateInherited": "继承自全局"
   },
   "steerTurn": "立即引导",
   "steerTurnHint": "引导当前回合（Enter）",

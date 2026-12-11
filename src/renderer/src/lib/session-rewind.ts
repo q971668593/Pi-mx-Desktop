@@ -75,6 +75,43 @@ export async function navigateSessionToEntry(targetId: string): Promise<boolean>
       return false
     }
 
+    // 对话回退成功 → 同步恢复工作区文件到该节点时刻（pi-rewind 快照）。
+    // 异步并行、不阻塞时间线刷新；结果用 toast 明确告知（没有快照时也要说清）。
+    void (async () => {
+      try {
+        const res = (await ipcClient.invoke('rewind.restoreWorkspace', {
+          sessionFile: file,
+          targetId,
+        })) as
+          | { ok: true; restoredFiles: string[]; trashedFiles: string[] }
+          | { ok: false; reason: string; error?: string }
+        if (res.ok) {
+          const nW = res.restoredFiles.length
+          const nT = res.trashedFiles.length
+          if (nW === 0 && nT === 0) {
+            toast.success('已回退：工作区文件与该节点时刻一致，无需改动')
+          } else {
+            const parts: string[] = []
+            if (nW > 0) parts.push(`还原 ${nW} 个文件`)
+            if (nT > 0) parts.push(`${nT} 个新增文件已移入回收站`)
+            toast.success(`已回退：${parts.join('，')}。git 暂存区未动，可在源代码管理里再决定。`, {
+              duration: 6000,
+            })
+          }
+        } else if (res.reason === 'no-checkpoint') {
+          toast.warning('该节点之前没有文件快照（早于本次快照机制或该轮无文件改动），仅回退了对话。', {
+            duration: 6000,
+          })
+        } else if (res.reason === 'no-repo') {
+          // 非 git 工作区：不可能有快照，不打扰用户
+        } else {
+          toast.warning(`文件恢复未完成（${res.error || '未知原因'}），仅回退了对话。`, { duration: 6000 })
+        }
+      } catch {
+        /* IPC 挂了不影响对话回退本身 */
+      }
+    })()
+
     const leafId = r?.leafId !== undefined ? r.leafId : targetId
 
     const editorText = typeof r?.editorText === 'string' ? r.editorText : ''

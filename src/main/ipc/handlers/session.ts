@@ -10,8 +10,9 @@ import { normalizeSessionKey } from '../../worker-session-key'
 import { readTurnSnapshot, restoreTurnSnapshotFile } from '../../turn-file-snapshot-store'
 import { workerManager } from '../../worker-manager'
 import { listRewindCheckpoints } from '../../pi-rewind-read'
+import { restoreWorkspaceForRewind } from '../../session-snapshot-restore'
 import { listMessageAnchorsFromSessionFile } from '../../session-branch-anchors'
-import { readSessionIdFromFile } from '../../session-file-meta'
+import { readEntryTimestampFromFile, readSessionIdFromFile, readSessionMetaFromFile } from '../../session-file-meta'
 import { resolvePreparedSessionFile } from '../../session-prepare'
 import { clearSessionDisplayName, resolveSessionListTitle } from '../../session-display-names'
 import { renamePiSessionOnDisk } from '../../rename-pi-session'
@@ -56,6 +57,7 @@ import {
   projectRemoveRecentSchema,
   projectRenameSchema,
   rewindCheckpointsSchema,
+  rewindRestoreWorkspaceSchema,
   rewindRunCommandSchema,
   sessionBindSchema,
   sessionBranchAnchorsSchema,
@@ -418,6 +420,24 @@ export function registerSessionHandlers(): void {
   registerHandlerWithSchema('ipc:rewind.runCommand', rewindRunCommandSchema, async (req) => {
     await workerManager.runExtensionCommand(String(req.text || '/rewind').trim())
     return { ok: true }
+  })
+
+  registerHandlerWithSchema('ipc:rewind.restoreWorkspace', rewindRestoreWorkspaceSchema, async (req) => {
+    // 会话回退时恢复工作区文件：按目标消息时间戳选 pi-rewind 快照（不晚于该时刻的最晚一份），
+    // 快照与当前树做内容寻址对比——写回差异、删除新增文件进回收站。不动 index/HEAD。
+    try {
+      const sessionFile = String(req.sessionFile || '').trim()
+      const targetId = String(req.targetId || '').trim()
+      if (!sessionFile || !targetId) return { ok: false, reason: 'error', error: '缺少 sessionFile 或 targetId' }
+      const meta = await readSessionMetaFromFile(sessionFile)
+      const cwd = workerManager.resolveWorkspaceCwd() || workerManager.cwd || meta?.cwd || configStore.get('currentProject') || ''
+      if (!cwd) return { ok: false, reason: 'no-repo' }
+      const ts = await readEntryTimestampFromFile(sessionFile, targetId)
+      if (!ts) return { ok: false, reason: 'error', error: '找不到目标消息的时间戳' }
+      return await restoreWorkspaceForRewind(cwd, meta?.sessionId ?? undefined, ts)
+    } catch (e: unknown) {
+      return { ok: false, reason: 'error', error: errorMessage(e) }
+    }
   })
 
   registerHandlerWithSchema('ipc:session.getMessages', sessionGetMessagesSchema, async (req) => {

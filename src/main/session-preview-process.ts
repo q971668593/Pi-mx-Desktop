@@ -7,6 +7,7 @@ import type { ExtensionProbeResult } from '../extension-compat/extension-probe'
 import type { ModelEntry } from './active-sdk-models-core'
 import type { SessionContextPreview } from '@shared/session-context-preview'
 import { emitOperationEvent } from './operation-events'
+import { envForForkedNodeProcess } from './proxy-env'
 import type { FlatTreeNode } from './session-tree-from-file'
 import type { UsageLogPage, UsageLogQuery, UsageRequestDetail, UsageSummary } from './usage-types'
 import type { SessionOnDiskRow } from './ipc/sdk-session'
@@ -108,7 +109,12 @@ export class SessionPreviewProcess {
     this.assertLifecycle(generation)
     if (this.process) return this.process
     const started = Date.now()
-    const proc = utilityProcess.fork(resolveUtilityEntry('preview.mjs'), [], { stdio: 'pipe' })
+    const proc = utilityProcess.fork(resolveUtilityEntry('preview.mjs'), [], {
+      stdio: 'pipe',
+      // Node 24 环境代理：SDK 裸 fetch（pi.dev 目录刷新）需要它才能走系统/用户代理，
+      // 否则直连被掐断时目录静默过期（models-store.json 永远停在旧版本）。
+      env: envForForkedNodeProcess(),
+    })
     if (generation !== this.lifecycleGeneration) {
       proc.kill()
       this.assertLifecycle(generation)

@@ -119,7 +119,7 @@ export function appendMissingGitPackagesToSettings(): { added: string[]; error?:
 
 export const CAPABILITY_PACKAGES = {
   'web-search': 'git:github.com/justhil/pi-search@v2.0.0',
-  computer: 'npm:pi-agent-computer-use@0.1.5',
+  computer: 'npm:pi-agent-computer-use@0.2.5',
 } as const
 
 /** Add an explicitly requested capability package without disturbing other Pi settings. */

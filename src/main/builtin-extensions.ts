@@ -58,16 +58,46 @@ export function isBundledContextExtensionAvailable(): boolean {
 }
 
 /**
+ * pi-rewind 文件快照扩展：会话回退时恢复工作区文件的快照来源。
+ * 入口是桌面裁剪版（resources/pi-rewind/index.ts），无开关——快照是纯被动的安全网，
+ * 不拦截任何东西，没有需要用户关掉的副作用。
+ */
+const PI_REWIND_DIR = 'pi-rewind'
+
+export function bundledRewindExtensionEntry(): string | null {
+  const candidates = [
+    app.isPackaged
+      ? join(process.resourcesPath, PI_REWIND_DIR)
+      : join(app.getAppPath(), 'resources', PI_REWIND_DIR),
+    join(dirname(process.execPath), 'resources', PI_REWIND_DIR),
+  ]
+  for (const candidate of candidates) {
+    try {
+      const entry = join(candidate, 'index.ts')
+      if (existsSync(entry)) return entry
+    } catch {
+      /* 无权限/路径异常：看下一个候选 */
+    }
+  }
+  return null
+}
+
+/**
  * 交给 worker 的额外扩展文件列表。
  * 开关关闭、包里没带、或跑在 WSL 里（WSL 内的 node 读不到 Windows 侧资源）时返回空。
  */
 export function builtinExtensionPathsForWorker(): string[] {
-  if (configStore.get('builtinBillionContext') === false) return []
+  const paths: string[] = []
   try {
     if (getAgentRuntimeConfig().mode === 'wsl') return []
   } catch {
     /* 读不到运行环境配置就按宿主机处理 */
   }
-  const entry = currentEntry()
-  return entry ? [entry] : []
+  if (configStore.get('builtinBillionContext') !== false) {
+    const entry = currentEntry()
+    if (entry) paths.push(entry)
+  }
+  const rewind = bundledRewindExtensionEntry()
+  if (rewind) paths.push(rewind)
+  return paths
 }

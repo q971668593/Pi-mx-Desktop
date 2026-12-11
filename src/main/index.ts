@@ -2,6 +2,7 @@ import './bootstrap-path'
 import { join } from 'node:path'
 import { app, shell, type BrowserWindow, dialog, session, Menu } from 'electron'
 import { createWindow, getMainWindow } from './window'
+import { initProxyEnvResolution } from './proxy-env'
 import { refreshGitWorkspaceWatch, stopGitWorkspaceWatch } from './git-workspace-watch'
 import { startModelsJsonWatch, type ModelsJsonWatch } from './models-json-watch'
 import { resolveActiveAgentDir } from './agent-dir'
@@ -106,6 +107,8 @@ registerCanvasPreviewSchemeEarly()
 
 app.whenReady().then(() => {
   if (!gotLock) return
+  // 系统代理解析：必须在 app ready 后；结果会注入后续 fork 的 worker/preview 进程。
+  initProxyEnvResolution()
   installCanvasMediaProtocolAfterReady()
   installCanvasPreviewProtocolAfterReady()
   if (process.env.PI_AUDIO_TRACE === '1' || process.env.PI_ALERT_TRACE === '1') {

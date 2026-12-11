@@ -19,6 +19,7 @@ import { syncWorkerBundleToWsl } from './wsl/worker-host'
 import { resolveUtilityEntry } from './utility-entry-path'
 import { recordTurnFileSnapshot } from './turn-file-snapshot-store'
 import { builtinExtensionPathsForWorker } from './builtin-extensions'
+import { envForForkedNodeProcess } from './proxy-env'
 
 export const extensionUiDialogSource = new Map<string, WorkerSlot>()
 
@@ -498,7 +499,11 @@ export async function forkWorkerForCwd(
     })
     sdkPath = sdk.entryPath
   } else {
-    const forked = utilityProcess.fork(resolveUtilityEntry('worker.mjs'), [], { stdio: 'pipe' })
+    const forked = utilityProcess.fork(resolveUtilityEntry('worker.mjs'), [], {
+      stdio: 'pipe',
+      // 同 preview：让 SDK 的裸 fetch（pi.dev 目录、provider 可用性探测）能走代理。
+      env: envForForkedNodeProcess(),
+    })
     transport = createUtilityProcessTransport(forked)
     const activeSdk = resolveActiveSdk(app.getPath('userData'))
     sdkPath = activeSdk.kind === 'builtin' ? null : activeSdk.entryPath

@@ -8,6 +8,18 @@ let invalidated = true
 const listeners = new Set<(models: ModelInfo[]) => void>()
 
 /**
+ * 最近一次 forceReloadAvailableModels 的远端目录刷新结果。
+ * 主进程返回 ok:true 时目录刷新仍可能失败（静默沿用缓存）——这里把它记下来，
+ * 调用方（设置页/模型下拉）可以据此弹警告，而不是误以为刷新成功。
+ */
+export type CatalogRefreshInfo = { error: string | null; warnings: string[] }
+let lastCatalogRefresh: CatalogRefreshInfo | null = null
+
+export function getLastCatalogRefreshInfo(): CatalogRefreshInfo | null {
+  return lastCatalogRefresh
+}
+
+/**
  * Right after a cold start neither the worker's model runtime nor the preview process may be
  * ready, and the main side reports that as an empty list (or a failure). An empty snapshot is
  * therefore never treated as settled: it is retried a few times on its own.
@@ -99,6 +111,10 @@ export function forceReloadAvailableModels(): Promise<ModelInfo[]> {
       // 主进程把失败包成 { ok: false, models: [] }（不 throw），这里必须把它还原成错误，
       // 否则界面只会提示「没拿到模型列表」，真正的 error 文本全链路无人读取。
       if (res?.ok === false) throw new Error(String(res?.error || 'model_reload_failed'))
+      lastCatalogRefresh = {
+        error: typeof res?.catalogRefreshError === 'string' && res.catalogRefreshError.length > 0 ? res.catalogRefreshError : null,
+        warnings: Array.isArray(res?.catalogRefreshWarnings) ? res.catalogRefreshWarnings : [],
+      }
       const models = Array.isArray(res?.models) ? (res.models as ModelInfo[]) : []
       if (models.length > 0) {
         snapshot = models

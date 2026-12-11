@@ -60,26 +60,35 @@ function scanSkillMdFiles(dir: string, source: ResourceSource, out: SkillListIte
       if (st.isDirectory()) {
         const skillMd = join(full, 'SKILL.md')
         if (existsSync(skillMd)) {
-          const raw = readFileSync(skillMd, 'utf-8')
-          const { meta, body } = parseFrontmatter(raw)
-          out.push({
-            name: meta.name || basename(full),
-            description: meta.description || body.trim().split('\n').find((l) => l.trim())?.slice(0, 200) || '',
-            path: skillMd,
-            source,
-            fileKind: 'skill-md',
-          })
+          // 坏 symlink / 权限拒绝 / 目录竞态删除都不能中断整轮扫描
+          try {
+            const raw = readFileSync(skillMd, 'utf-8')
+            const { meta, body } = parseFrontmatter(raw)
+            out.push({
+              name: meta.name || basename(full),
+              description: meta.description || body.trim().split('\n').find((l) => l.trim())?.slice(0, 200) || '',
+              path: skillMd,
+              source,
+              fileKind: 'skill-md',
+            })
+          } catch {
+            continue
+          }
         } else walk(full)
       } else if (name.endsWith('.md') && d === dir) {
-        const raw = readFileSync(full, 'utf-8')
-        const { meta, body } = parseFrontmatter(raw)
-        out.push({
-          name: meta.name || basename(name, '.md'),
-          description: meta.description || body.trim().split('\n').find((l) => l.trim())?.slice(0, 200) || '',
-          path: full,
-          source,
-          fileKind: 'md',
-        })
+        try {
+          const raw = readFileSync(full, 'utf-8')
+          const { meta, body } = parseFrontmatter(raw)
+          out.push({
+            name: meta.name || basename(name, '.md'),
+            description: meta.description || body.trim().split('\n').find((l) => l.trim())?.slice(0, 200) || '',
+            path: full,
+            source,
+            fileKind: 'md',
+          })
+        } catch {
+          continue
+        }
       }
     }
   }

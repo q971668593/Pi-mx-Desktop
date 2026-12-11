@@ -56,3 +56,55 @@ export async function readSessionMetaFromFile(sessionFile: string): Promise<Sess
 export async function readSessionIdFromFile(sessionFile: string): Promise<string | null> {
   return (await readSessionMetaFromFile(sessionFile))?.sessionId ?? null
 }
+
+/**
+ * 按 entry id 查一条 JSONL 记录的 timestamp（epoch ms）。
+ * 行级扫描、命中即停；找不到或时间戳缺失返回 null。
+ * 用于会话回退：目标消息的 timestamp 决定选哪个 pi-rewind 检查点。
+ */
+export async function readEntryTimestampFromFile(sessionFile: string, entryId: string): Promise<number | null> {
+  const filePath = sessionFilePathForFs(sessionFile)
+  if (!filePath || !entryId) return null
+  const needle = `"id":"${entryId}"`
+  let handle: FileHandle | null = null
+  try {
+    handle = await open(filePath, 'r')
+    const scratch = Buffer.allocUnsafe(64 * 1024)
+    let carry = ''
+    let pos = 0
+    for (;;) {
+      const { bytesRead } = await handle.read(scratch, 0, scratch.length, pos)
+      if (bytesRead === 0) break
+      pos += bytesRead
+      carry += scratch.subarray(0, bytesRead).toString('utf8')
+      const lines = carry.split('\n')
+      // 最后一段可能是不完整的行，留给下一轮
+      carry = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.includes(needle)) continue
+        try {
+          const entry = JSON.parse(line) as { id?: unknown; timestamp?: unknown }
+          const ms = typeof entry.timestamp === 'number' ? entry.timestamp : typeof entry.timestamp === 'string' ? Date.parse(entry.timestamp) : NaN
+          if (entry.id === entryId && Number.isFinite(ms)) return ms
+        } catch {
+          /* 行不完整或非 JSON：继续 */
+        }
+      }
+    }
+    // 文件无结尾换行时，最后一行在 carry 里
+    if (carry.includes(needle)) {
+      try {
+        const entry = JSON.parse(carry) as { id?: unknown; timestamp?: unknown }
+        const ms = typeof entry.timestamp === 'number' ? entry.timestamp : typeof entry.timestamp === 'string' ? Date.parse(entry.timestamp) : NaN
+        if (entry.id === entryId && Number.isFinite(ms)) return ms
+      } catch {
+        /* ignore */
+      }
+    }
+    return null
+  } catch {
+    return null
+  } finally {
+    await handle?.close().catch(() => {})
+  }
+}

@@ -79,11 +79,14 @@ describe('bundled context extension (billion-context)', () => {
   it('should_hand_the_entry_to_the_worker_only_when_the_switch_is_on', () => {
     // 读真实仓库的 resources/billion-context（开发态路径 = process.cwd()/resources）
     const expected = join(process.cwd(), 'resources', BUILTIN_CONTEXT_PACKAGE_DIR, 'dist', 'agent', 'billion-context.js')
+    const rewindEntry = join(process.cwd(), 'resources', 'pi-rewind', 'index.ts')
     expect(isBundledContextExtensionAvailable()).toBe(true)
-    expect(builtinExtensionPathsForWorker()).toEqual([expected])
+    // pi-rewind 文件快照扩展是被动安全网、无开关，始终随包加载（存在时）
+    expect(builtinExtensionPathsForWorker()).toEqual([expected, rewindEntry])
 
     state.enabled = false
-    expect(builtinExtensionPathsForWorker()).toEqual([])
+    // 关掉 billion-context 开关只影响它自己，pi-rewind 仍然在
+    expect(builtinExtensionPathsForWorker()).toEqual([rewindEntry])
   })
 
   it('should_skip_the_extension_inside_wsl_because_the_bundle_lives_on_the_windows_side', () => {

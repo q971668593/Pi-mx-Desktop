@@ -652,6 +652,12 @@ export const rewindCheckpointsSchema = looseRequest({
   sessionFile: z.string().optional(),
 })
 
+/** 会话回退时的工作区文件恢复：按目标消息时间戳选 pi-rewind 快照并还原。 */
+export const rewindRestoreWorkspaceSchema = looseRequest({
+  sessionFile: z.string().optional(),
+  targetId: z.string().optional(),
+})
+
 export const rewindRunCommandSchema = looseRequest({
   text: z.string().optional(),
 })

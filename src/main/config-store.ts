@@ -214,6 +214,11 @@ const store = new Store<StoreSchema>({
     pluginModel: null,
     imageGen: DEFAULT_IMAGE_GEN_CONFIG,
   },
+  // electron-store 依赖 Electron app 推导 cwd；vitest/node 环境没有 app，缺 projectName 会直接抛
+  // 「Please specify the projectName option」。生产环境 cwd 仍由 app userData 决定（不受此键影响），
+  // 这里只是给非 Electron 上下文一个可解析的落盘位置。electron-store 的类型把 conf 的这个键
+  // 排除了（Except<..., 'projectName'>），但运行时它就是简单透传给 conf，所以用类型断言放开。
+  ...({ projectName: 'pi-desktop' } as Record<string, unknown>),
 })
 
 bindSecretStoreBacking({
