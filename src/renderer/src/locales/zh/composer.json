@@ -311,10 +311,6 @@
         "name": "电脑控制",
         "desc": "允许 AI 查看并操作 Windows 桌面。仅在可信对话中启用",
         "short": "电脑"
-      },
-      "canvas": {
-        "name": "AI 画布",
-        "desc": "把可视化结果（HTML 沙盒/图表/Markdown/委派树/设备画面/空间画板）投到右侧 AI 画布舞台"
       }
     },
     "reasons": {

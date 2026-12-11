@@ -20,7 +20,7 @@ import { useUIStore } from '@renderer/stores/ui-store'
 import { usePaneSessionIdentity } from '@renderer/stores/pane-session-context'
 import { ComposerPopover } from './composer-popover'
 
-const ICONS: Record<CapabilityId, AppIconComponent> = { 'pi-ui': Sparkles, canvas: Layers, browser: Globe, chrome: Monitor, 'web-search': Search, computer: Monitor, 'work-team': Users }
+const ICONS: Record<CapabilityId, AppIconComponent> = { 'pi-ui': Sparkles, browser: Globe, chrome: Monitor, 'web-search': Search, computer: Monitor, 'work-team': Users }
 
 let catalogCache: CapabilityInfo[] | null = null
 

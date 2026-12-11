@@ -1,6 +1,6 @@
 /** 右侧栏 Tab：核心栏目 + 适配器声明的 sidePanel（合并后用于 Tab / 设置开关） */
 
-export const CORE_RIGHT_PANEL_IDS = ['files', 'git', 'team', 'terminal', 'browser', 'canvas', 'run', 'review', 'context', 'tree', 'worktrees', 'github', 'knowledge'] as const
+export const CORE_RIGHT_PANEL_IDS = ['files', 'git', 'team', 'terminal', 'browser', 'run', 'review', 'context', 'tree', 'worktrees', 'github', 'knowledge'] as const
 
 export type CoreRightPanelId = (typeof CORE_RIGHT_PANEL_IDS)[number]
 
@@ -28,9 +28,6 @@ export const CORE_RIGHT_PANEL_CATALOG: RightPanelCatalogItem[] = [
   { id: 'team', labelKey: 'panel.team', fallbackLabel: 'Team', description: 'Work team board: roles, lanes, dispatch', descriptionKey: 'panel.teamDesc', icon: 'Users', source: 'core' },
   { id: 'terminal', labelKey: 'panel.terminal', fallbackLabel: 'Terminal', description: 'Project terminals and one-click tasks', descriptionKey: 'panel.terminalDesc', icon: 'Terminal', source: 'core' },
   { id: 'browser', labelKey: 'panel.browser', fallbackLabel: 'Browser', description: 'Built-in browser (experimental)', descriptionKey: 'panel.browserDesc', icon: 'Globe', source: 'core' },
-  // canvas：AI 画布（上游 0.8.x 移植）。默认关闭，输入框「工具」开启 canvas 能力后
-  // 由画布自己在 focusRightPanel 时就地启用；用户也可在设置里常驻打开。
-  { id: 'canvas', labelKey: 'panel.canvas', fallbackLabel: 'Canvas', description: 'AI canvas: sandboxed previews, charts, media, delegation trees, device streams & spatial boards', descriptionKey: 'panel.canvasDesc', icon: 'Layers', source: 'core' },
   { id: 'run', labelKey: 'panel.run', fallbackLabel: 'Run', description: 'Current turn status & usage', descriptionKey: 'panel.runDesc', icon: 'Activity', source: 'core' },
   { id: 'review', labelKey: 'panel.review', fallbackLabel: 'Review', description: 'Git changes & diff (read-only)', descriptionKey: 'panel.reviewDesc', icon: 'GitBranch', source: 'core' },
   { id: 'context', labelKey: 'panel.context', fallbackLabel: 'Context', description: 'Session context preview', descriptionKey: 'panel.contextDesc', icon: 'FileSearch', source: 'core' },
@@ -53,7 +50,6 @@ export function defaultCoreRightPanelPrefs(): RightPanelPrefs {
     team: true,
     terminal: true,
     browser: true,
-    canvas: false,
     run: true,
     review: false,
     context: false,

@@ -46,8 +46,6 @@ import { registerDesktopWorktreesHandlers } from './ipc/handlers/desktop-worktre
 import { registerGitHubHandlers } from './ipc/handlers/github'
 import { registerGrowHandlers } from './ipc/handlers/grow'
 import { registerGrowPrdProjectHandlers } from './ipc/handlers/grow-prd'
-// AI 画布（上游移植）：14 个 ipc:canvas.* 通道
-import { registerCanvasHandlers } from './ipc/handlers/canvas'
 import { registerPromptPolishHandlers } from './ipc/handlers/prompt-polish'
 
 export { registerHandler, sendEvent } from './ipc/registry'
@@ -96,7 +94,6 @@ export function registerAllHandlers(): void {
   registerMagpieQuotaHandlers()
   registerSessionCliHandlers()
   registerDesktopWorktreesHandlers()
-  registerCanvasHandlers()
   registerGitHubHandlers()
   registerGrowHandlers()
   registerGrowPrdProjectHandlers()

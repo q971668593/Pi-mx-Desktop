@@ -320,29 +320,12 @@ export function attachWorkerHandlers(
         })
     }
 
-    if (data.type === 'canvas-tool-request') {
-      // AI 画布主机工具（上游移植）：worker 侧 canvas_* 调用经此转发到渲染进程执行。
-      void import('./canvas/canvas-tool-bridge')
-        .then(({ handleCanvasToolRequest }) =>
-          handleCanvasToolRequest(data, slot, (message) => {
-            if (slot.worker === transport) transport.postMessage(message)
-          }),
-        )
-        .catch((error) => safeWrite(`[WorkerManager] canvas tool failed: ${String(error)}`))
-    }
-
     if (data.type === 'terminal-tool-request') {
       void import('./terminal/terminal-tool-bridge')
         .then(({ handleTerminalToolRequest }) => handleTerminalToolRequest(data, slot, (message) => {
           if (slot.worker === transport) transport.postMessage(message)
         }))
         .catch((error) => safeWrite(`[WorkerManager] terminal tool failed: ${String(error)}`))
-    }
-
-    if (data.type === 'canvas-tool-cancel') {
-      void import('./canvas/canvas-tool-bridge')
-        .then(({ cancelCanvasToolRequest }) => cancelCanvasToolRequest(String(data.callId ?? '')))
-        .catch(() => undefined)
     }
 
     if (data.type === 'browser-tool-cancel') {

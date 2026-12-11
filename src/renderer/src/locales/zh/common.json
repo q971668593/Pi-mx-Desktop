@@ -176,10 +176,7 @@
     "browserDesc": "内置浏览器（实验）",
     "unregistered": "未注册面板: {{id}}",
     "team": "工作团队",
-    "teamDesc": "五角色协作看板：任务泳道拖拽改状态、一键派发后台开工",
-    "canvas": "画布",
-    "canvasDesc": "AI 画布：沙盒预览、图表、Markdown、委派树、设备画面与空间画板",
-    "knowledge": "知识库",
+    "teamDesc": "五角色协作看板：任务泳道拖拽改状态、一键派发后台开工",    "knowledge": "知识库",
     "knowledgeDesc": "项目与全局知识：收录规范、方案与组件，按名称检索并阅读"
   },
   "settings": {

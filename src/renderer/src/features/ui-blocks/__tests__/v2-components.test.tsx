@@ -3,7 +3,6 @@ import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@renderer/lib/i18n'
-import { useCanvasStore } from '@renderer/features/canvas/canvas-store'
 import { clearBlockStateForTests } from '../block-state'
 import UIBlockRuntime from '../runtime'
 
@@ -22,7 +21,6 @@ describe('pi-ui V2 Live Panel, new components & enhanced charts', () => {
     clearBlockStateForTests()
     sendPromptMock.mockReset()
     sendPromptMock.mockResolvedValue(true)
-    useCanvasStore.setState({ surfaces: [], activeSurfaceId: null })
   })
 
   it('renders an interactive Live Panel where slider updates stat, formula, SVG scene and editable ask prompt', async () => {

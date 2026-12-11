@@ -14,7 +14,6 @@ import { blockedCapabilityTool, setExtensionCapabilityToolsEnabled } from './ext
 
 import { setTeamToolsEnabled } from './worker-team-tools.js'
 // canvas 能力开关（上游移植）：canvas_* 主机工具的启用/停用
-import { setCanvasToolsEnabled } from './worker-canvas-tools.js'
 import { setWebSearchToolsEnabled } from './worker-web-search-tools.js'
 
 const SECTION_PREFIX = 'desktop_'
@@ -74,7 +73,6 @@ export async function handleSetCapabilities(msg: WorkerIncomingMessage, reply: W
   setCapabilitySections(msg.sections)
   const tools = Array.isArray(msg.tools) ? msg.tools : []
   setBrowserToolsEnabled(tools.includes('browser'))
-  setCanvasToolsEnabled(tools.includes('canvas'))
   setTeamToolsEnabled(tools.includes('work-team'))
   setWebSearchToolsEnabled(tools.includes('web-search'))
   setExtensionCapabilityToolsEnabled({ webSearch: tools.includes('web-search'), computer: tools.includes('computer') })
@@ -89,7 +87,6 @@ export async function handleSetCapabilities(msg: WorkerIncomingMessage, reply: W
 export function resetCapabilities(): void {
   sections = {}
   setBrowserToolsEnabled(false)
-  setCanvasToolsEnabled(false)
   setTeamToolsEnabled(false)
   setWebSearchToolsEnabled(false)
   setExtensionCapabilityToolsEnabled({ webSearch: false, computer: false })

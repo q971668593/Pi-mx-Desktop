@@ -16,13 +16,6 @@ import { runningTerminalCount, shutdownTerminals } from './terminal/terminal-ser
 import { configStore, migrateNotificationDefaultsV2 } from './config-store'
 import { scheduleStartupWarmupFallback } from './startup-warmup'
 import { bindWslPersistence } from './wsl/wsl-env'
-import {
-  registerCanvasMediaSchemeEarly,
-  installCanvasMediaProtocolAfterReady,
-  registerCanvasPreviewSchemeEarly,
-  installCanvasPreviewProtocolAfterReady,
-  disposeCanvasResources,
-} from './canvas/canvas-integration'
 import { is } from '@electron-toolkit/utils'
 import { destroyAppTray, ensureAppTray, focusMainWindow } from './tray'
 import {
@@ -100,17 +93,13 @@ try {
   console.warn('[fingerprint] patch skipped:', e instanceof Error ? e.message : e)
 }
 
-// Electron 硬性要求：特权 scheme 必须在 app ready 之前同步注册（pi-canvas-media:// 零拷贝媒体流）
-registerCanvasMediaSchemeEarly()
-// pi-canvas-preview:// HTML 预览文档承载：自带 CSP 响应头，避开生产包全局 script-src 'self' 对 srcdoc 的继承拦截
-registerCanvasPreviewSchemeEarly()
+// Electron 硬性要求：特权 scheme 必须在 app ready 之前同步注册（// 零拷贝媒体流）
+//// HTML 预览文档承载：自带 CSP 响应头，避开生产包全局 script-src 'self' 对 srcdoc 的继承拦截
 
 app.whenReady().then(() => {
   if (!gotLock) return
   // 系统代理解析：必须在 app ready 后；结果会注入后续 fork 的 worker/preview 进程。
   initProxyEnvResolution()
-  installCanvasMediaProtocolAfterReady()
-  installCanvasPreviewProtocolAfterReady()
   if (process.env.PI_AUDIO_TRACE === '1' || process.env.PI_ALERT_TRACE === '1') {
     void import('./audio-trace').then(({ getAudioTraceLogHint }) => {
       console.log('[audio-trace] enabled — log file:', getAudioTraceLogHint())
@@ -132,7 +121,7 @@ app.whenReady().then(() => {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
       // 预览协议自带专用的 CSP 响应头：全局渲染进程 CSP 不得覆盖，
       // 否则预览文档会重新继承 script-src 'self' 导致内联脚本被拦截。
-      if (typeof details.url === 'string' && details.url.startsWith('pi-canvas-preview://')) {
+      if (typeof details.url === 'string' && details.url.startsWith('//')) {
         callback({ responseHeaders: details.responseHeaders })
         return
       }
@@ -140,7 +129,7 @@ app.whenReady().then(() => {
         responseHeaders: {
           ...details.responseHeaders,
           'Content-Security-Policy': [
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: pi-canvas-media:; media-src 'self' pi-canvas-media:; connect-src 'self' https://api.github.com https://chatgpt.com pi-canvas-media:; font-src 'self' data:"
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' https://api.github.com https://chatgpt.com; font-src 'self' data:"
           ]
         }
       })
@@ -256,7 +245,6 @@ async function performGracefulShutdown(): Promise<void> {
   } finally {
     sessionPreviewProcess.stop()
     stopGitWorkspaceWatch()
-    disposeCanvasResources()
     disposeCompletionNotifications()
     disposeAiActivityGlow()
     shutdownTerminals()

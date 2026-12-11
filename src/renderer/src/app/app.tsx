@@ -46,7 +46,6 @@ import {
 import { CommandPalette, ShortcutsHelpSheet } from '@renderer/features/shell/command-palette'
 import { EmptyState } from '@renderer/components/ui/empty-state'
 import { AppUpdateHost } from '@renderer/lib/app-update-notify'
-import { useCanvasEvents } from '@renderer/features/canvas/use-canvas-events'
 import { PythonRuntimeSetupHost } from '@renderer/lib/python-runtime-notify'
 import { CloseDecisionDialog } from '@renderer/components/ui/close-decision-dialog'
 import { StatusBar } from '@renderer/features/shell/status-bar'
@@ -124,9 +123,6 @@ export default function App() {
   const browserPanelEnabled = !!rightPanelPrefs.browser
   useBrowserHelpAttention(browserPanelEnabled)
   useDelegateAttentionPolling()
-  // canvas 事件订阅全局挂在 app 层：面板关闭时 AI 侧 canvas_* 工具调用也能投影画布
-  // （面板内的重复挂载已移除，只能有一处，见 05-canvas.md 接线清单）。
-  useCanvasEvents()
   const browserWasEnabled = useRef(browserPanelEnabled)
   useEffect(() => {
     // Turning the experimental browser panel off releases every tab in Main.

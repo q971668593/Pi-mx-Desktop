@@ -179,10 +179,7 @@
     "browserDesc": "Built-in browser (experimental)",
     "unregistered": "Unregistered panel: {{id}}",
     "team": "Team",
-    "teamDesc": "Five-role board: drag lanes to change status, dispatch roles in background",
-    "canvas": "Canvas",
-    "canvasDesc": "AI canvas: sandbox previews, charts, markdown, delegation trees, device streams & spatial boards",
-    "knowledge": "Knowledge",
+    "teamDesc": "Five-role board: drag lanes to change status, dispatch roles in background",    "knowledge": "Knowledge",
     "knowledgeDesc": "Project & global knowledge base: collect specs, plans and components"
   },
   "settings": {

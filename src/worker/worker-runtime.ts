@@ -35,7 +35,6 @@ import { modelRoutersExtension } from './worker-model-routers.js'
 import { usageMetricsExtension } from './worker-usage-metrics.js'
 import { browserToolsExtension } from './worker-browser-tools.js'
 // canvas_* 主机工具注册（上游移植的隐藏 inline 扩展）
-import { canvasToolsExtension } from './worker-canvas-tools.js'
 import { webSearchToolsExtension } from './worker-web-search-tools.js'
 import { terminalToolsExtension } from './worker-terminal-tools.js'
 import { teamToolsExtension } from './worker-team-tools.js'
@@ -256,7 +255,7 @@ function buildRuntimeFactory(): CreateAgentSessionRuntimeFactory {
       resourceLoaderOptions: {
         eventBus: st.sharedEventBus!,
         ...(st.builtinExtensionPaths.length > 0 ? { additionalExtensionPaths: [...st.builtinExtensionPaths] } : {}),
-        extensionFactories: [...piBuiltinExtensions(sdk), modelSelectSyncExtension, capabilitiesExtension, goalExtension, lessonsExtension, runtimeBudgetExtension, leakedToolCallRecoveryExtension, browserToolsExtension, canvasToolsExtension, webSearchToolsExtension, terminalToolsExtension, teamToolsExtension, imageToolsExtension, askToolsExtension, knowledgeToolsExtension, modelRoutersExtension(agentDir), usageMetricsExtension],
+        extensionFactories: [...piBuiltinExtensions(sdk), modelSelectSyncExtension, capabilitiesExtension, goalExtension, lessonsExtension, runtimeBudgetExtension, leakedToolCallRecoveryExtension, browserToolsExtension, webSearchToolsExtension, terminalToolsExtension, teamToolsExtension, imageToolsExtension, askToolsExtension, knowledgeToolsExtension, modelRoutersExtension(agentDir), usageMetricsExtension],
         extensionsOverride: (result) => guardExtensionCapabilityTools(decorateQuestionnaireTools(result, cwd)),
         skillsOverride: applySkillsOverride as never,
       },

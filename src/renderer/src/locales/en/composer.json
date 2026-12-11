@@ -311,10 +311,6 @@
         "name": "Computer control",
         "desc": "Let the AI inspect and operate the Windows desktop. Enable only for trusted chats.",
         "short": "Computer"
-      },
-      "canvas": {
-        "name": "AI Canvas",
-        "desc": "Projects visual surfaces (sandboxed HTML, charts, markdown, delegation trees, device streams, spatial boards) onto the right-side AI Canvas stage"
       }
     },
     "reasons": {

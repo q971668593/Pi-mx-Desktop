@@ -2,11 +2,7 @@ import { release } from 'node:os'
 import { CAPABILITY_IDS, normalizeCapabilities, type CapabilityId, type CapabilityInfo } from '@shared/capabilities'
 import { BROWSER_CORE_TOOLS, BROWSER_DEFERRED_TOOLS, BROWSER_TOOL_DEFS, BROWSER_TOOL_NAMES, leanSchema } from '@shared/browser-tools'
 import piUiPrompt from './pi-ui.md?raw'
-// canvas 能力：canvas_* 主机工具的提示词与 token 估算（上游移植）
-import { CANVAS_TOOL_DEFS, CANVAS_TOOL_NAMES } from '@shared/canvas-tools'
-
 const BROWSER_TOOL_COUNT = BROWSER_TOOL_NAMES.length
-const CANVAS_TOOL_COUNT = CANVAS_TOOL_NAMES.length
 // Built-in web_search + web_fetch host tools; legacy pi-search package tools may add to this at runtime.
 const WEB_SEARCH_TOOL_COUNT = 2
 type ExtensionToolCounts = Partial<Record<'web-search' | 'computer', number>>
@@ -33,16 +29,6 @@ const TOOL_SEARCH_TOKENS = 185
 const SECTION_WRAPPER_TOKENS = 10
 
 const TOOL_DEF_TOKENS = (id: CapabilityId): number => {
-  if (id === 'canvas') {
-    return estimateTokens(
-      JSON.stringify(
-        CANVAS_TOOL_DEFS.map((d) => ({
-          type: 'function',
-          function: { name: d.name, description: d.description, parameters: d.parameters },
-        })),
-      ).length,
-    )
-  }
   if (id !== 'browser' && id !== 'chrome') return 0
   return deferTools() ? toolDefTokens(BROWSER_CORE_TOOLS) + TOOL_SEARCH_TOKENS : toolDefTokens(BROWSER_TOOL_NAMES)
 }
@@ -57,15 +43,6 @@ const BROWSER_DEFERRED_NOTE = [
 /** Prompt text appended to the system prompt while a capability is on (strip the source comment). */
 const PROMPTS: Partial<Record<CapabilityId, string>> = {
   'pi-ui': piUiPrompt.replace(/^<!--[\s\S]*?-->\s*/, '').trim(),
-  canvas: [
-    '# AI Canvas',
-    'The canvas_* tools project persistent visual surfaces onto pi Desktop\'s right-side AI Canvas stage (scoped per session unless pinned).',
-    '- canvas_present({ id, title, kind, payload, focus?, pin? }) creates/replaces a surface. Kinds: "board" (spatial 2D multimodal canvas with path-referenced audio/video/image/note/group nodes + directed edges, auto-layout presets "row"|"column"|"grid"|"storyboard", and relative placement `place: { relativeTo, side, gap? }`), "media" (focused native zero-copy audio waveform / video player by local filePath), "ui-block", "delegation-tree", "device-stream", "image", "diagram", "html" (offline HTML or React JSX/TSX + Tailwind + lucide-react sandbox), "markdown".',
-    '- Always reference local audio/video/image assets via `filePath` (zero-copy HTTP 206 streaming, never inline base64). For multi-asset deliverables (storyboards, voiceovers + scripts + visuals, comparisons), prefer `kind: "board"` with `group` frames and `edges` to make structure explicit.',
-    '- canvas_update({ id, payloadPatch?, upsertNodes?, removeNodeIds?, upsertEdges?, removeEdgeIds?, autoLayout?, focusNodeId?, appendMarkers?, clearMarkers? }) patches incrementally without recreating the board.',
-    '- canvas_read({ id?, includeScreenshot? }) returns exact node geometry `(x,y,w,h)`, pairwise overlap alerts, relative spatial relations, live media duration/resolution/playback state, user cue markers & selection, plus an optional screenshot for visual self-check.',
-    '- canvas_close({ id? | all? }) closes surfaces.',
-  ].join('\n'),
   'work-team': [
     '# Work team',
     'This conversation has the work-team workflow enabled. For implementation requests, use team_board to inspect the board, reuse existing cards, and dispatch ready work through the configured team roles. Keep ordinary questions conversational. If the board or a role model is missing, tell the user how to set it up. Use team_board dispatch for team assignments and report any dispatch failure accurately.',
@@ -110,7 +87,7 @@ function promptFor(id: CapabilityId): string | undefined {
 }
 
 /** Tool families a capability switches on in the worker (active tool set). */
-const TOOL_FAMILIES: Partial<Record<CapabilityId, string>> = { browser: 'browser', chrome: 'browser', canvas: 'canvas', 'web-search': 'web-search', computer: 'computer', 'work-team': 'work-team' }
+const TOOL_FAMILIES: Partial<Record<CapabilityId, string>> = { browser: 'browser', chrome: 'browser', 'web-search': 'web-search', computer: 'computer', 'work-team': 'work-team' }
 
 let browserPanelEnabled: () => boolean = () => false
 let chromeBridgeEnabled: () => boolean = () => false
@@ -161,10 +138,8 @@ export function capabilityCatalog(counts: ExtensionToolCounts = {}): CapabilityI
       tools:
         id === 'browser' || id === 'chrome'
           ? BROWSER_TOOL_COUNT
-          : id === 'canvas'
-            ? CANVAS_TOOL_COUNT
-            : id === 'web-search'
-              ? WEB_SEARCH_TOOL_COUNT + (counts['web-search'] ?? 0)
+          : id === 'web-search'
+            ? WEB_SEARCH_TOOL_COUNT + (counts['web-search'] ?? 0)
               : id === 'computer'
                 ? counts[id] ?? 0
                 : id === 'work-team'

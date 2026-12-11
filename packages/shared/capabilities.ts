@@ -1,5 +1,5 @@
 /** Session capabilities (composer Tools menu). New chats enable browser and web search. */
-export const CAPABILITY_IDS = ['pi-ui', 'canvas', 'browser', 'chrome', 'web-search', 'computer', 'work-team'] as const
+export const CAPABILITY_IDS = ['pi-ui', 'browser', 'chrome', 'web-search', 'computer', 'work-team'] as const
 export type CapabilityId = (typeof CAPABILITY_IDS)[number]
 
 /** Default choices for a conversation nobody has changed. */
