@@ -311,12 +311,12 @@ export function CommandPalette({
         },
       },
       {
-        id: 'settings-resources',
-        label: t('common:commandPalette.settingsSection', { section: t('settings:nav.resources') }),
+        id: 'settings-extensions',
+        label: t('common:commandPalette.settingsSection', { section: t('settings:nav.extensions') }),
         icon: Puzzle,
-        keywords: 'settings skills prompts extensions mcp adapters 扩展 技能 适配器',
+        keywords: 'settings skills prompts extensions mcp adapters 扩展 技能 适配器 全局规则',
         run: () => {
-          openSettingsPage({ page: 'resources' })
+          openSettingsPage({ page: 'extensions' })
           onClose()
         },
       },

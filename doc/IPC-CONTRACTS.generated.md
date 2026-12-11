@@ -4,7 +4,7 @@
 > 事实源：`src/main/**/*.ts` 中的 `registerHandler` / `registerHandlerWithSchema` 调用。
 > 手写文档在 `doc/IPC-CONTRACTS.md`；本文件保证「代码里注册了什么」与「文档里写了什么」不会漂移。
 
-- invoke 通道：**454** 个（唯一）
+- invoke 通道：**461** 个（唯一）
 - main → renderer 事件通道：**13** 个（唯一）
 - 非字面量注册：**0** 处
 - 动态事件通道（通道名非常量，未收录）：**9** 处
@@ -37,6 +37,7 @@
 | `app` | 7 |
 | `delegate` | 7 |
 | `pi` | 7 |
+| `webSearch` | 7 |
 | `packages` | 6 |
 | `ssh` | 6 |
 | `window` | 6 |
@@ -506,6 +507,18 @@
 | `ipc:pi.models.set` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 | `ipc:pi.settings.get` | registerHandler | `src/main/ipc/handlers/pi-sdk.ts` |
 | `ipc:pi.settings.set` | registerHandlerWithSchema | `src/main/ipc/handlers/pi-sdk.ts` |
+
+### webSearch（7）
+
+| 通道 | 注册方式 | 注册位置 |
+| --- | --- | --- |
+| `ipc:webSearch.caches.clear` | registerHandlerWithSchema | `src/main/ipc/handlers/web-search.ts` |
+| `ipc:webSearch.fetch.test` | registerHandlerWithSchema | `src/main/ipc/handlers/web-search.ts` |
+| `ipc:webSearch.key.clear` | registerHandlerWithSchema | `src/main/ipc/handlers/web-search.ts` |
+| `ipc:webSearch.key.set` | registerHandlerWithSchema | `src/main/ipc/handlers/web-search.ts` |
+| `ipc:webSearch.settings.set` | registerHandlerWithSchema | `src/main/ipc/handlers/web-search.ts` |
+| `ipc:webSearch.status` | registerHandler | `src/main/ipc/handlers/web-search.ts` |
+| `ipc:webSearch.test` | registerHandlerWithSchema | `src/main/ipc/handlers/web-search.ts` |
 
 ### packages（6）
 

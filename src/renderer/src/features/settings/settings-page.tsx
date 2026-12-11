@@ -13,10 +13,14 @@ import {
   Inbox,
   LayoutPanelLeft,
   Palette,
+  Plug,
   Puzzle,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
+  Wrench,
   X,
   Zap,
   type AppIconComponent,
@@ -110,7 +114,10 @@ type SettingsPageId =
   | 'lessons'
   | 'appearance'
   | 'models'
-  | 'resources'
+  | 'skills'
+  | 'promptInject'
+  | 'extensions'
+  | 'mcp'
   | 'pi'
   | 'purge'
   | 'webSearch'
@@ -119,8 +126,7 @@ type SettingsPageId =
   | 'usage'
 
 type ModelsTab = 'models' | 'imageGen' | 'routing'
-type ResourcesTab = 'skills' | 'prompts' | 'promptInject' | 'extensions' | 'mcp' | 'adapters'
-type PiTab = 'pi' | 'runtimeEnv' | 'ssh'
+type PiTab = 'pi' | 'runtimeEnv' | 'ssh' | 'prompts' | 'adapters'
 
 type NavGroup = {
   key: string
@@ -144,7 +150,10 @@ const NAV_GROUPS: NavGroup[] = [
     key: 'capabilities',
     labelKey: 'settings:nav.groupCapabilities',
     pages: [
-      { key: 'resources', icon: Puzzle },
+      { key: 'skills', icon: Sparkles },
+      { key: 'promptInject', icon: ShieldCheck },
+      { key: 'extensions', icon: Puzzle },
+      { key: 'mcp', icon: Plug },
       { key: 'pi', icon: Cpu },
       { key: 'purge', icon: Zap },
       { key: 'webSearch', icon: Globe },
@@ -161,7 +170,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
-const WIDE_PAGES: SettingsPageId[] = ['rightPanels', 'pi', 'purge', 'models', 'resources']
+const WIDE_PAGES: SettingsPageId[] = ['rightPanels', 'pi', 'purge', 'models']
 
 const MODELS_TABS: { key: ModelsTab; labelKey: string; searchNamespaces: string[] }[] = [
   { key: 'models', labelKey: 'settings:nav.modelsTab', searchNamespaces: ['models'] },
@@ -169,18 +178,11 @@ const MODELS_TABS: { key: ModelsTab; labelKey: string; searchNamespaces: string[
   { key: 'routing', labelKey: 'settings:nav.routing', searchNamespaces: ['routing'] },
 ]
 
-const RESOURCES_TABS: { key: ResourcesTab; labelKey: string; searchNamespaces: string[] }[] = [
-  { key: 'skills', labelKey: 'settings:nav.skills', searchNamespaces: ['skills'] },
-  { key: 'prompts', labelKey: 'settings:nav.prompts', searchNamespaces: ['prompts'] },
-  { key: 'promptInject', labelKey: 'settings:nav.promptInject', searchNamespaces: ['promptInject'] },
-  { key: 'extensions', labelKey: 'settings:nav.extensions', searchNamespaces: ['extensions'] },
-  { key: 'mcp', labelKey: 'settings:nav.mcp', searchNamespaces: ['mcp'] },
-  { key: 'adapters', labelKey: 'settings:nav.adapters', searchNamespaces: ['adapters'] },
-]
-
 const PI_TABS: { key: PiTab; labelKey: string; searchNamespaces: string[] }[] = [
   { key: 'pi', labelKey: 'settings:nav.piTab', searchNamespaces: ['pi'] },
   { key: 'runtimeEnv', labelKey: 'settings:nav.runtimeEnv', searchNamespaces: ['runtime', 'python'] },
+  { key: 'prompts', labelKey: 'settings:nav.prompts', searchNamespaces: ['prompts'] },
+  { key: 'adapters', labelKey: 'settings:nav.adapters', searchNamespaces: ['adapters'] },
   { key: 'ssh', labelKey: 'settings:nav.ssh', searchNamespaces: ['ssh'] },
 ]
 
@@ -251,7 +253,6 @@ export function SettingsPage() {
   const { t } = useTranslation()
   const [page, setPage] = useState<SettingsPageId>('general')
   const [modelsTab, setModelsTab] = useState<ModelsTab>('models')
-  const [resourcesTab, setResourcesTab] = useState<ResourcesTab>('skills')
   const [piTab, setPiTab] = useState<PiTab>('pi')
   const [settingsQuery, setSettingsQuery] = useState('')
   const [configExt, setConfigExt] = useState<string | null>(null)
@@ -269,27 +270,21 @@ export function SettingsPage() {
       if (resolved && MODELS_TABS.some((x) => x.key === resolved)) setModelsTab(resolved)
       return
     }
-    if (
-      reqPage === 'resources' ||
-      reqPage === 'skills' ||
-      reqPage === 'prompts' ||
-      reqPage === 'promptInject' ||
-      reqPage === 'extensions' ||
-      reqPage === 'mcp' ||
-      reqPage === 'adapters'
-    ) {
-      setPage('resources')
-      const resolved = reqPage === 'resources' ? (reqTab as ResourcesTab | undefined) : reqPage
-      if (resolved && RESOURCES_TABS.some((x) => x.key === resolved)) setResourcesTab(resolved)
+    if (reqPage === 'resources' || reqPage === 'skills') {
+      setPage('skills')
+      return
+    }
+    if (reqPage === 'promptInject' || reqPage === 'extensions' || reqPage === 'mcp') {
+      setPage(reqPage)
       return
     }
     if (reqPage === 'purge' || (reqPage === 'pi' && reqTab === 'purge')) {
       setPage('purge')
       return
     }
-    if (reqPage === 'pi' || reqPage === 'runtimeEnv') {
+    if (reqPage === 'pi' || reqPage === 'runtimeEnv' || reqPage === 'prompts' || reqPage === 'adapters' || reqPage === 'ssh') {
       setPage('pi')
-      const resolved = reqPage === 'pi' ? (reqTab as PiTab | undefined) : reqPage
+      const resolved = reqPage === 'pi' ? ((reqTab as PiTab | undefined) ?? 'pi') : reqPage
       if (resolved && PI_TABS.some((x) => x.key === resolved)) setPiTab(resolved)
       return
     }
@@ -328,8 +323,8 @@ export function SettingsPage() {
   useEffect(() => {
     if (pendingExtensionConfig) {
       setConfigExt(pendingExtensionConfig)
-      setPage('resources')
-      setResourcesTab('adapters')
+      setPage('pi')
+      setPiTab('adapters')
       requestExtensionConfig(null)
     }
   }, [pendingExtensionConfig, requestExtensionConfig])
@@ -350,9 +345,6 @@ export function SettingsPage() {
       }
       if (key === 'models') {
         return [key, t('settings:nav.models'), ...MODELS_TABS.map((tab) => searchTextForTab(tab.key, tab.labelKey, tab.searchNamespaces))].join(' ').toLocaleLowerCase()
-      }
-      if (key === 'resources') {
-        return [key, t('settings:nav.resources'), ...RESOURCES_TABS.map((tab) => searchTextForTab(tab.key, tab.labelKey, tab.searchNamespaces))].join(' ').toLocaleLowerCase()
       }
       if (key === 'pi') {
         return [key, t('settings:nav.pi'), ...PI_TABS.map((tab) => searchTextForTab(tab.key, tab.labelKey, tab.searchNamespaces))].join(' ').toLocaleLowerCase()
@@ -388,12 +380,6 @@ export function SettingsPage() {
         const hit = MODELS_TABS.find((tab) => searchTextForTab(tab.key, tab.labelKey, tab.searchNamespaces).includes(query))
         if (hit) setModelsTab(hit.key)
       }
-    } else if (page === 'resources') {
-      const current = RESOURCES_TABS.find((tab) => tab.key === resourcesTab)
-      if (!current || !searchTextForTab(current.key, current.labelKey, current.searchNamespaces).includes(query)) {
-        const hit = RESOURCES_TABS.find((tab) => searchTextForTab(tab.key, tab.labelKey, tab.searchNamespaces).includes(query))
-        if (hit) setResourcesTab(hit.key)
-      }
     } else if (page === 'pi') {
       const current = PI_TABS.find((tab) => tab.key === piTab)
       if (!current || !searchTextForTab(current.key, current.labelKey, current.searchNamespaces).includes(query)) {
@@ -401,16 +387,14 @@ export function SettingsPage() {
         if (hit) setPiTab(hit.key)
       }
     }
-  }, [settingsQuery, page, modelsTab, resourcesTab, piTab, searchTextForTab])
+  }, [settingsQuery, page, modelsTab, piTab, searchTextForTab])
 
   const activePageKey =
     page === 'models'
       ? `models:${modelsTab}`
-      : page === 'resources'
-        ? `resources:${resourcesTab}`
-        : page === 'pi'
-          ? `pi:${piTab}`
-          : page
+      : page === 'pi'
+        ? `pi:${piTab}`
+        : page
 
   return (
     <SettingsDraftProvider>
@@ -488,22 +472,7 @@ export function SettingsPage() {
                 </>
               )
             })()}
-            {page === 'resources' && (
-              <>
-                <SettingsSubTabs
-                  ariaLabel={t('settings:nav.resources')}
-                  tabs={RESOURCES_TABS.map((tab) => ({ key: tab.key, label: t(tab.labelKey) }))}
-                  active={resourcesTab}
-                  onSelect={setResourcesTab}
-                />
-                {resourcesTab === 'skills' && <SkillsSettingsPanel />}
-                {resourcesTab === 'prompts' && <PromptsSettingsPanel />}
-                {resourcesTab === 'promptInject' && <PromptInjectSettings />}
-                {resourcesTab === 'extensions' && <ExtensionsSettings />}
-                {resourcesTab === 'mcp' && <McpSettingsPanel />}
-                {resourcesTab === 'adapters' && <AdaptersSettings />}
-              </>
-            )}
+            {page === 'skills' && <SkillsSettingsPanel />}
             {page === 'pi' && (
               <>
                 <SettingsSubTabs
@@ -514,9 +483,14 @@ export function SettingsPage() {
                 />
                 {piTab === 'pi' && <PiSettings />}
                 {piTab === 'runtimeEnv' && <RuntimeSettingsPage />}
+                {piTab === 'prompts' && <PromptsSettingsPanel />}
+                {piTab === 'adapters' && <AdaptersSettings />}
                 {piTab === 'ssh' && <SshSettingsPage />}
               </>
             )}
+            {page === 'promptInject' && <PromptInjectSettings />}
+            {page === 'extensions' && <ExtensionsSettings />}
+            {page === 'mcp' && <McpSettingsPanel />}
             {page === 'purge' && <PurgeSettings />}
             {page === 'webSearch' && <WebSearchSettingsPage />}
             {page === 'rightPanels' && <RightPanelsSettings />}
