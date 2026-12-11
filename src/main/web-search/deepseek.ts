@@ -85,3 +85,53 @@ export const deepseekProvider: SearchProvider = {
     }
   },
 }
+
+const FETCH_ENDPOINT = 'https://api.deepseek.com/v1/tools/fetch'
+
+type DeepSeekFetchResponse = {
+  content?: string
+  error?: string
+}
+
+/**
+ * DeepSeek paid fetch (¥5 / 1000 successful calls). Returns the page as plain markdown-ish text.
+ * Used ONLY as a fallback when the free self-built extractor fails — it is slow (~8s).
+ */
+export async function deepseekFetchPage(url: string, apiKey: string, signal?: AbortSignal): Promise<{ url: string; title: string; markdown: string; textLength: number }> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 30000)
+  const linkAbort = () => controller.abort()
+  signal?.addEventListener('abort', linkAbort)
+  try {
+    const response = await fetch(FETCH_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ url }),
+      signal: controller.signal,
+    })
+    if (!response.ok) {
+      const body = await response.text().catch(() => '')
+      throw new Error(`deepseek_fetch_http_${response.status}:${body.slice(0, 120)}`)
+    }
+    const data = (await response.json()) as DeepSeekFetchResponse
+    const content = typeof data.content === 'string' ? data.content : ''
+    if (!content.trim()) {
+      throw new Error('deepseek_fetch_empty')
+    }
+    // 接口只回正文没有标题，从第一行 # 标题猜一个，猜不到就用域名。
+    const heading = content.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? ''
+    let fallbackTitle = ''
+    try {
+      fallbackTitle = new URL(url).hostname
+    } catch {
+      /* noop */
+    }
+    return { url, title: (heading || fallbackTitle).slice(0, 200), markdown: content, textLength: content.length }
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', linkAbort)
+  }
+}

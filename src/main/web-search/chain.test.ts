@@ -15,7 +15,8 @@ vi.mock('./config', () => ({
 
 function provider(id: string, needsKey: boolean) {
   mocks.searches[id] = vi.fn()
-  return { id, needsKey, search: (...args: unknown[]) => mocks.searches[id](...args) }
+  const impl = mocks.searches[id] as unknown as (...args: unknown[]) => unknown
+  return { id, needsKey, search: (...args: unknown[]) => impl(...args) }
 }
 
 vi.mock('./bing', () => ({ bingProvider: provider('bing', false) }))

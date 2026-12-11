@@ -4,8 +4,10 @@
 
 import { chainSearch } from './chain'
 import { fetchPage } from './fetch'
+import { deepseekFetchPage } from './deepseek'
 import { cachedFetch, cachedSearch } from './cache'
 import { readWebSearchSettings } from './config'
+import { getWebSearchKey } from '../secret-store'
 
 type ToolContent = { type: 'text'; text: string }
 type ToolResult = { content: ToolContent[]; isError?: boolean }
@@ -82,6 +84,26 @@ async function runFetch(args: Record<string, unknown>, signal: AbortSignal): Pro
     return textResult(header + body + footer)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
+    // 自研抓取失败时，若用户配了 DeepSeek Key 且不是内网拦截/协议拒绝，用付费抓取兜底一次。
+    // 付费抓取慢（约 8 秒）且按次计费，所以只做兜底不做主路径。
+    const blocked = message.includes('fetch_private_host_blocked') || message.includes('fetch_unsupported_scheme')
+    const deepseekKey = blocked ? null : getWebSearchKey('deepseek')
+    if (deepseekKey) {
+      try {
+        const page = await deepseekFetchPage(url, deepseekKey, signal)
+        const body = page.markdown.slice(offset, offset + maxCharacters)
+        const remaining = page.markdown.length - (offset + body.length)
+        const header = `# ${page.title || page.url}\nSource: ${page.url}\n(fetched via DeepSeek paid fetch)\n\n`
+        const footer =
+          remaining > 0
+            ? `\n\n[truncated: ${remaining} characters left; call web_fetch again with offset=${offset + body.length} to continue]`
+            : ''
+        return textResult(header + body + footer)
+      } catch (fallbackError) {
+        const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
+        return textResult(`web_fetch_error: ${message}; deepseek fallback also failed: ${fallbackMessage}`, true)
+      }
+    }
     const hint = message.includes('js_rendered')
       ? '\nThe page looks JS-rendered or empty. Use the built-in browser tools to open it instead.'
       : ''

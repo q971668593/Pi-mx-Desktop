@@ -53,7 +53,7 @@ describe('worker web-search tools', () => {
     const callId = sent[0].callId as string
     expect(typeof callId).toBe('string')
 
-    handleWebSearchToolResponse({ type: 'web-search-tool-response', callId, result: { content: [{ type: 'text', text: 'results here' }] } })
+    void handleWebSearchToolResponse({ type: 'web-search-tool-response', callId, result: { content: [{ type: 'text', text: 'results here' }] } } as never, null as never)
     const result = (await promise) as { content: { type: string; text: string }[] }
     expect(result.content[0].text).toBe('results here')
   })
@@ -66,7 +66,7 @@ describe('worker web-search tools', () => {
     const promise = f.tool('web_fetch').execute('c2', { url: 'https://example.com' })
     const callId = sent[sent.length - 1].callId as string
     // 协议只携带 result；错误以 isError + 文本内容回传（与 browser tools 一致）。
-    handleWebSearchToolResponse({ type: 'web-search-tool-response', callId, result: { content: [{ type: 'text', text: 'fetch_no_content' }], isError: true } })
+    void handleWebSearchToolResponse({ type: 'web-search-tool-response', callId, result: { content: [{ type: 'text', text: 'fetch_no_content' }], isError: true } } as never, null as never)
     await expect(promise).rejects.toThrow('fetch_no_content')
   })
 
