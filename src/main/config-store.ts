@@ -108,7 +108,7 @@ export interface StoreSchema {
   sessionDisplayNames: Record<string, string>
   /** 侧栏项目/目录自定义显示名，键为 projectDisplayNameKey(path, isRepositoryGroup) */
   projectDisplayNames: Record<string, string>
-  /** 从侧栏列表中移除/隐藏的 Git worktree 路径 */
+  /** 被「隐藏项目」收起来的 Git worktree 路径（真移除不进这里，见 removeRecentProject） */
   hiddenWorktrees: string[]
   /** 首次启动运行环境引导：done + 用户选的内置/全局 */
   runtimeOnboarding?: { done: boolean; mode: 'builtin' | 'global' | null }
@@ -275,6 +275,11 @@ export const configStore = {
   removeRecentProject(path: string): void {
     const recent = (store.get('recentProjects') || []).filter((p: string) => !workspacePathsEqual(p, path))
     store.set('recentProjects', recent)
+    // 真移除 ≠ 隐藏：顺手把可能残留的隐藏记录也清掉，不然它还会出现在「隐藏的项目」里能被恢复回来。
+    const hidden = store.get('hiddenWorktrees') || []
+    if (hidden.some((p: string) => workspacePathsEqual(p, path))) {
+      store.set('hiddenWorktrees', hidden.filter((p: string) => !workspacePathsEqual(p, path)))
+    }
   },
 
   hideWorktree(path: string): void {
@@ -287,7 +292,8 @@ export const configStore = {
   /**
    * 解除隐藏（恢复项目 / 重新添加项目）。
    *
-   * 侧栏「隐藏项目」和「从列表移除」共用 hiddenWorktrees 这一份主进程列表：只有一份事实源，
+   * 「隐藏项目」只是把项目收进 hiddenWorktrees 隐藏名单（还留在最近列表里，可在隐藏抽屉里恢复）；
+   * 「从列表移除」是真移除（见 removeRecentProject），不进这份名单，两者不要混用。
    * 用户再次主动打开/添加同一个文件夹时（addRecentProject）自动解除隐藏，不会出现
    * 「明明又打开了却始终看不见」的情况。
    */

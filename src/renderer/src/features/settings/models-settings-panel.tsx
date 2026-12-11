@@ -849,17 +849,25 @@ export function ModelsSettingsPanel({ subTabs }: { subTabs?: ReactNode } = {}) {
           })
         }}
         onLogoutProvider={(pid) => {
-          void ipcClient
-            .invoke('model.auth.logout', { providerId: pid })
-            .then(() =>
-              ipcClient.invoke('model.list', { scope: 'settings' }).then((snapshot) => {
-                setSettingsModels(snapshot?.models || [])
-                toast.success(t('models.workbench.toastLoggedOut', { provider: pid }))
-              }),
-            )
-            .catch((error: unknown) =>
-              toast.error(error instanceof Error ? error.message : String(error)),
-            )
+          setConfirmState({
+            title: t('models.authSignOut'),
+            message: t('models.removeSubscriptionConfirm', { provider: pid }),
+            destructive: true,
+            onConfirm: () => {
+              setConfirmState(null)
+              void ipcClient
+                .invoke('model.auth.logout', { providerId: pid })
+                .then(() =>
+                  ipcClient.invoke('model.list', { scope: 'settings' }).then((snapshot) => {
+                    setSettingsModels(snapshot?.models || [])
+                    toast.success(t('models.workbench.toastLoggedOut', { provider: pid }))
+                  }),
+                )
+                .catch((error: unknown) =>
+                  toast.error(error instanceof Error ? error.message : String(error)),
+                )
+            },
+          })
         }}
         onReloadProviderModels={handleReloadProviderModels}
         onFetchRemote={(pid) => void fetchRemoteCatalog(pid)}

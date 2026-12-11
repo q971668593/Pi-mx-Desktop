@@ -901,10 +901,9 @@ export function registerSessionHandlers(): void {
       : []
     const removedPaths = isRepositoryGroup ? [path, ...groupPaths] : [path]
     for (const target of removedPaths) {
+      // 真移除：只从最近列表删掉，不写入 hiddenWorktrees（那是「隐藏项目」才做的事）。
+      // removeRecentProject 内部还会清掉可能残留的隐藏记录，两份名单都不留它。
       configStore.removeRecentProject(target)
-      if (!isRepositoryGroup && typeof configStore.hideWorktree === 'function') {
-        configStore.hideWorktree(target)
-      }
       await stopTerminalsOf(target)
     }
     if (!isRepositoryGroup && siblingPaths.length > 0) {
@@ -926,6 +925,7 @@ export function registerSessionHandlers(): void {
       ok: true,
       currentProject: configStore.get('currentProject'),
       recentProjects: configStore.get('recentProjects') || [],
+      hiddenProjects: configStore.get('hiddenWorktrees') || [],
     }
   })
 

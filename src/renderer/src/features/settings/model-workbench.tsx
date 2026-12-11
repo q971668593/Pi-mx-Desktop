@@ -490,7 +490,7 @@ export function ModelWorkbench({
                     </span>
                   </button>
                 )}
-                {activeProvider.kind === 'oauth' && (
+                {(activeProvider.kind === 'oauth' || activeProvider.kind === 'sdk') && (
                   <button
                     type="button"
                     className={cn(btnDanger, 'px-2.5 py-1 text-[12px]')}

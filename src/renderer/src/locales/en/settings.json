@@ -1100,6 +1100,7 @@
     "authLoginFailed": "Sign-in failed",
     "authSignIn": "Sign in",
     "authSignOut": "Sign out",
+    "removeSubscriptionConfirm": "Remove the imported subscription credential for \"{{provider}}\"? Its models will become unavailable until you sign in again.",
     "authSubscription": "Subscription",
     "authNoInteractiveLogin": "No interactive sign-in: configure an API key in models.json or use an environment variable.",
     "authSignInWithKey": "Sign in with API key",

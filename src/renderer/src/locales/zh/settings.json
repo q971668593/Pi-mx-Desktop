@@ -1098,6 +1098,7 @@
     "authLoginFailed": "登录失败",
     "authSignIn": "登录",
     "authSignOut": "退出登录",
+    "removeSubscriptionConfirm": "移除已导入的订阅凭据「{{provider}}」？移除后该供应商的模型将不可用，需要时可重新登录导入。",
     "authSubscription": "订阅",
     "authNoInteractiveLogin": "无需交互登录：请在 models.json 里配置 API Key，或用环境变量。",
     "authSignInWithKey": "用 API Key 登录",

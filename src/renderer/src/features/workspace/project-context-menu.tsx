@@ -135,6 +135,9 @@ export function ProjectContextMenuPortal({
         ? r.recentProjects
         : store.recentProjects.filter((p) => !removedPaths.some((rem) => workspacePathsEqual(p, rem)))
       useUIStore.setState({ recentProjects: nextRecent })
+      // 真移除不进隐藏名单：主进程返回校准后的隐藏列表；没有就本地把被移除的路径从隐藏副本里删掉。
+      if (Array.isArray(r.hiddenProjects)) store.setHiddenProjects(r.hiddenProjects)
+      else store.setHiddenProjects(store.hiddenProjects.filter((p) => !removedPaths.some((rem) => workspacePathsEqual(p, rem))))
       if (store.currentWorkspace && removedPaths.some((rem) => workspacePathsEqual(store.currentWorkspace, rem))) {
         const nextPath = (!target.isRepositoryGroup && target.siblingPaths?.[0]) || nextRecent[0]
         if (nextPath) await activateWorkspace(nextPath, { preferHome: true })

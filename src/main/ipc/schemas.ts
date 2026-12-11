@@ -699,6 +699,7 @@ export const sessionFileOnlySchema = looseRequest({
   sessionFile: z.string().optional(),
 })
 
+/** 侧栏「从列表移除」：真移除，只删最近列表、不进隐藏名单（和 projectHideSchema 是两回事）。 */
 export const projectRemoveRecentSchema = looseRequest({
   path: z.string().optional(),
   isRepositoryGroup: z.boolean().optional(),

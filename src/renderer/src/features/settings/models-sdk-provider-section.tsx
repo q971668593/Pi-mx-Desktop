@@ -25,7 +25,7 @@ export function ModelsSdkProviderSection({ providerIds, modelsByProvider, onAuth
               <span className="ml-3 text-foreground-secondary">{t('models.modelCount', { count: models.length })} · {auth?.type === 'oauth' ? t('models.authTypeOAuth') : t('models.authTypeApiKey')}</span>
             </summary>
             <div className="space-y-2 border-t border-border/60 px-4 py-3">
-              {auth?.type === 'oauth' && <button type="button" className={btnOutline} disabled={busy === providerId} onClick={() => {
+              {auth && <button type="button" className={btnOutline} disabled={busy === providerId} onClick={() => {
                 setBusy(providerId)
                 void ipcClient.invoke('model.auth.logout', { providerId })
                   .then(() => onAuthChanged?.())
