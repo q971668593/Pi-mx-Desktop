@@ -8,6 +8,10 @@ import {
   setSessionCapability,
   toggleCapabilityIn,
   useSessionCapabilitiesStore,
+  defaultsRecordToCapabilities,
+  capabilitiesToDefaultsRecord,
+  setUserDefaultCapabilities,
+  userDefaultCapabilities,
 } from './session-capabilities'
 import { projectBrowserSessionKey } from '@shared/browser-types'
 import { useBrowserStore } from '@renderer/features/browser/browser-store'
@@ -101,5 +105,31 @@ describe('session capabilities', () => {
     useBrowserStore.setState({ tabs: {}, order: [], activeTabId: null })
     useUIStore.setState({ currentWorkspace: null })
     useUIStore.setState({ historySessionFile: null })
+  })
+})
+
+
+describe('capability user defaults', () => {
+  it('converts a defaults record to a capability list', () => {
+    expect(defaultsRecordToCapabilities({ 'web-search': true, 'pi-ui': true, computer: false })).toEqual(['pi-ui', 'web-search'])
+    expect(defaultsRecordToCapabilities({})).toBeNull()
+    expect(defaultsRecordToCapabilities(undefined)).toBeNull()
+    expect(defaultsRecordToCapabilities({ bogus: true })).toEqual([])
+  })
+
+  it('round-trips through capabilitiesToDefaultsRecord', () => {
+    const record = capabilitiesToDefaultsRecord(['browser', 'web-search'])
+    expect(record).toEqual({ browser: true, 'web-search': true })
+    expect(defaultsRecordToCapabilities(record)).toEqual(['browser', 'web-search'])
+  })
+
+  it('capabilitiesFor falls back to user defaults instead of the factory default', () => {
+    const prev = useSessionCapabilitiesStore.getState().userDefaults
+    setUserDefaultCapabilities(['pi-ui', 'computer'])
+    try {
+      expect(userDefaultCapabilities()).toEqual(['pi-ui', 'computer'])
+    } finally {
+      useSessionCapabilitiesStore.setState({ userDefaults: prev })
+    }
   })
 })

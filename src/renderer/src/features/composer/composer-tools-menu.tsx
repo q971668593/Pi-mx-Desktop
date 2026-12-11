@@ -7,7 +7,7 @@ import { ipcClient } from '@renderer/lib/ipc-client'
 import { useBrowserStore } from '@renderer/features/browser/browser-store'
 import {
   capabilityKey,
-  DEFAULT_CAPABILITIES,
+  userDefaultCapabilities,
   loadSessionCapabilities,
   onCapabilityKeyChange,
   setSessionCapability,
@@ -168,7 +168,7 @@ export function ComposerToolsMenu({ disabled, running, location = 'composer' }: 
   const storedEnabled = useSessionCapabilitiesStore((s) => s.byKey[key])
   // Subscribe to browser tabs so auto-mounted browser capability reflects in the badge and menu.
   useBrowserStore((s) => s.tabs)
-  const enabled = withAutoBrowserCapability(storedEnabled ?? DEFAULT_CAPABILITIES, key)
+  const enabled = withAutoBrowserCapability(storedEnabled ?? userDefaultCapabilities(), key)
   const [open, setOpen] = useState(false)
   const [catalog, setCatalog] = useState<CapabilityInfo[] | null>(catalogCache)
   const prevKey = useRef(key)

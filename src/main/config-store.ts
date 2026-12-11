@@ -128,6 +128,8 @@ export interface StoreSchema {
   teamMaxConcurrency?: number
   teamAutoReview?: boolean
   sessionCapabilities: Record<string, import('@shared/capabilities').CapabilityId[]>
+  /** 全局默认能力开关：新会话（从未动过开关的）按这里的默认值启动。缺省用 DEFAULT_CAPABILITIES。 */
+  capabilityDefaults: Partial<Record<import('@shared/capabilities').CapabilityId, boolean>>
   /** 内置生图：订阅（~/.codex/auth.json）或自定义中转；off = 继续走 MCP。 */
   imageGen: import('@shared/image-gen').ImageGenConfig
   /** 内置网络搜索：开关、免费引擎顺序、缓存与默认条数；引擎 Key 走 secret-store，不进这里。 */
@@ -218,6 +220,7 @@ const store = new Store<StoreSchema>({
     browserChromeBridge: { enabled: false, port: 19825, token: '' },
     browserDownloadConnections: 16,
     sessionCapabilities: {},
+    capabilityDefaults: {},
     pluginModel: null,
     imageGen: DEFAULT_IMAGE_GEN_CONFIG,
     webSearch: { enabled: true, freeEngineOrder: ['bing', 'duckduckgo', 'searxng'], cacheEnabled: true, defaultCount: 5 },

@@ -1887,7 +1887,7 @@
     "freeOrder": "免费引擎顺序",
     "freeOrderHint": "按顺序尝试，失败自动回落下一个；被反爬拦住的引擎自动冷却 10 分钟。",
     "paidSection": "付费引擎（可选）",
-    "paidHint": "填了 Key 的引擎自动排到免费链最前面。Key 加密存本机，不会回显。DeepSeek 与模型 API 同一把 Key，¥5/1000 次。",
+    "paidHint": "先走免费引擎，全部失败后才回落到填了 Key 的付费引擎（省钱优先）。Key 加密存本机，不会回显。DeepSeek 与模型 API 同一把 Key，¥5/1000 次。",
     "keyPlaceholder": "粘贴 API Key 后保存",
     "keySet": "已配置",
     "keyUnset": "未配置",
@@ -1927,5 +1927,9 @@
       "tavily": "免费档 1000 次/月，不绑卡可领。",
       "brave": "免费档约 1000 次/月，需绑卡。"
     }
+  },
+  "capabilityDefaults": {
+    "title": "新会话默认能力",
+    "description": "新建对话时默认开启的会话能力。对话里仍可在输入框「工具」菜单单独调整；调整过的对话以自己的选择为准。"
   }
 }

@@ -47,9 +47,9 @@ describe('web-search engine chain', () => {
     expect(engineOrder()).toEqual(['bing', 'duckduckgo', 'searxng'])
   })
 
-  it('keyed paid engines jump in front of the free order', () => {
+  it('keyed paid engines fall behind the free order as the last-resort fallback', () => {
     mocks.keys = { deepseek: 'k' }
-    expect(engineOrder()).toEqual(['deepseek', 'bing', 'duckduckgo', 'searxng'])
+    expect(engineOrder()).toEqual(['bing', 'duckduckgo', 'searxng', 'deepseek'])
   })
 
   it('removed free engines still act as a last-resort tail', () => {

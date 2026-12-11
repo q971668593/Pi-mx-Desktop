@@ -5,7 +5,7 @@
 // something off takes effect immediately instead of on the next message.
 
 import { projectBrowserSessionKey } from '@shared/browser-types'
-import { DEFAULT_CAPABILITIES, normalizeCapabilities, type CapabilityId } from '@shared/capabilities'
+import { CAPABILITY_IDS, DEFAULT_CAPABILITIES, normalizeCapabilities, type CapabilityId } from '@shared/capabilities'
 import { normalizeSessionFileKey } from '@shared/session-file-key'
 import { configStore } from '../config-store'
 import { workerManager } from '../worker-manager'
@@ -16,6 +16,18 @@ import { capabilitySectionMap, capabilityToolFamilies } from './catalog'
 
 /** Same defaults as the composer. */
 export { DEFAULT_CAPABILITIES }
+
+/** 新会话的默认能力：用户在 设置→通用 里配的，没配就用出厂默认。 */
+export function userDefaultCapabilities(): CapabilityId[] {
+  const stored = configStore.get('capabilityDefaults')
+  if (!stored || Object.keys(stored).length === 0) return [...DEFAULT_CAPABILITIES]
+  const out: CapabilityId[] = []
+  for (const id of CAPABILITY_IDS) {
+    const pref = stored[id]
+    if (pref === true || (pref === undefined && DEFAULT_CAPABILITIES.includes(id))) out.push(id)
+  }
+  return out
+}
 
 /** Stored switches for a session (an empty list is a remembered "all off"), or null if never touched. */
 function storedEntry(sessionFile?: string | null): CapabilityId[] | null {
@@ -28,7 +40,7 @@ function storedEntry(sessionFile?: string | null): CapabilityId[] | null {
 
 /** Capabilities for a session when the caller did not say: the stored switches or the default. */
 export function storedCapabilities(sessionFile?: string | null): CapabilityId[] {
-  return storedEntry(sessionFile) ?? [...DEFAULT_CAPABILITIES]
+  return storedEntry(sessionFile) ?? userDefaultCapabilities()
 }
 
 /** Browser tabs are owned per project, so resolve this session's workspace key for auto-mount. */
@@ -53,7 +65,7 @@ export async function resolveSessionCapabilities(
 ): Promise<CapabilityId[]> {
   if (requested) return normalizeCapabilities(requested)
   const stored = storedEntry(sessionFile)
-  const caps = stored ?? [...DEFAULT_CAPABILITIES]
+  const caps = stored ?? userDefaultCapabilities()
   if (stored !== null) return caps // the user's own choice, an empty list included
   if (!configStore.get('rightPanelPrefs')?.browser) return caps
   const browserKey = await sessionBrowserKey(sessionFile)

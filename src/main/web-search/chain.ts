@@ -1,4 +1,4 @@
-// Engine chain: paid engines with keys first, then free engines in the user's order.
+// Engine chain: free engines in the user's order first; keyed paid engines are the fallback.
 // Per-engine cooldown after bot-wall / rate-limit errors so the next query skips them.
 
 import type { CooldownEntry, SearchEngineId, SearchOpts, SearchProvider, SearchResult } from './types'
@@ -57,10 +57,10 @@ export function resetCooldowns(): void {
 /** The effective order for the next query, given stored keys and the user's free order. */
 export function engineOrder(): SearchEngineId[] {
   const settings = readWebSearchSettings()
-  const paid = keyedEngines().filter((id) => ALL_PROVIDERS[id]?.needsKey)
   const free = settings.freeEngineOrder.filter((id) => !ALL_PROVIDERS[id]?.needsKey)
+  const paid = keyedEngines().filter((id) => ALL_PROVIDERS[id]?.needsKey)
   const order: SearchEngineId[] = []
-  for (const id of [...paid, ...free]) {
+  for (const id of [...free, ...paid]) {
     if (!order.includes(id) && ALL_PROVIDERS[id]) order.push(id)
   }
   // Free engines are the last-resort safety net even when the user removed them from the list.

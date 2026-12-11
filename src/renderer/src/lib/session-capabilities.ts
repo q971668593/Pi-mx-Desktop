@@ -1,10 +1,27 @@
 import { create } from 'zustand'
 import { projectBrowserSessionKey, sessionHasBrowserTabs } from '@shared/browser-types'
-import { DEFAULT_CAPABILITIES, normalizeCapabilities, type CapabilityId } from '@shared/capabilities'
+import { CAPABILITY_IDS, DEFAULT_CAPABILITIES, normalizeCapabilities, type CapabilityId } from '@shared/capabilities'
 import { browserActions, useBrowserStore } from '@renderer/features/browser/browser-store'
 import { ipcClient } from '@renderer/lib/ipc-client'
 import { normalizeSessionFileKey } from '@renderer/lib/session-file-key'
 import { useUIStore } from '@renderer/stores/ui-store'
+
+/** 把设置页存的 Record<capability, boolean> 转成能力数组；空对象/无效 → null（=没配过）。 */
+export function defaultsRecordToCapabilities(raw: Record<string, unknown> | undefined): CapabilityId[] | null {
+  if (!raw || Object.keys(raw).length === 0) return null
+  const out: CapabilityId[] = []
+  for (const id of CAPABILITY_IDS) {
+    if (raw[id] === true) out.push(id)
+  }
+  return out
+}
+
+/** 反向：能力数组 → Record（设置页保存用）。 */
+export function capabilitiesToDefaultsRecord(caps: readonly CapabilityId[]): Record<string, boolean> {
+  const out: Record<string, boolean> = {}
+  for (const id of caps) out[id] = true
+  return out
+}
 
 /** Unsaved composer (new chat / draft): its switches move to the session file once it exists. */
 export const DRAFT_CAPABILITY_KEY = '\u0000draft'
@@ -18,10 +35,22 @@ export { DEFAULT_CAPABILITIES }
 
 interface SessionCapabilitiesState {
   byKey: Record<string, CapabilityId[]>
+  /** 全局默认（设置→通用里配的）；null = 尚未加载/用户没配 → 出厂 DEFAULT_CAPABILITIES。 */
+  userDefaults: CapabilityId[] | null
   loaded: boolean
 }
 
-export const useSessionCapabilitiesStore = create<SessionCapabilitiesState>(() => ({ byKey: {}, loaded: false }))
+export const useSessionCapabilitiesStore = create<SessionCapabilitiesState>(() => ({ byKey: {}, userDefaults: null, loaded: false }))
+
+/** 用户全局默认能力：设置了就用，没设置/没加载就用出厂默认（browser + web-search）。 */
+export function userDefaultCapabilities(): CapabilityId[] {
+  return useSessionCapabilitiesStore.getState().userDefaults ?? [...DEFAULT_CAPABILITIES]
+}
+
+/** 设置页改动后同步进 store。 */
+export function setUserDefaultCapabilities(caps: CapabilityId[]): void {
+  useSessionCapabilitiesStore.setState({ userDefaults: [...caps] })
+}
 
 export function capabilityKey(sessionFile: string | null | undefined): string {
   return (sessionFile && (normalizeSessionFileKey(sessionFile) || sessionFile)) || DRAFT_CAPABILITY_KEY
@@ -30,22 +59,27 @@ export function capabilityKey(sessionFile: string | null | undefined): string {
 /** Capabilities in effect for a key: what the user stored, or the default when never touched. */
 export function capabilitiesFor(byKey: Record<string, CapabilityId[]>, key: string): CapabilityId[] {
   const stored = byKey[key]
-  return stored ? [...stored] : [...DEFAULT_CAPABILITIES]
+  return stored ? [...stored] : userDefaultCapabilities()
 }
 
 let loading: Promise<void> | null = null
 export function loadSessionCapabilities(): Promise<void> {
   if (!loading) {
-    loading = ipcClient
-      .invoke('settings.get', { key: 'sessionCapabilities' })
-      .then((res: { settings?: { sessionCapabilities?: Record<string, unknown> } } | undefined) => {
+    loading = Promise.all([
+      ipcClient.invoke('settings.get', { key: 'sessionCapabilities' }) as Promise<{ settings?: { sessionCapabilities?: Record<string, unknown> } } | undefined>,
+      ipcClient.invoke('settings.get', { key: 'capabilityDefaults' }).catch(() => undefined) as Promise<{ settings?: { capabilityDefaults?: Record<string, unknown> } } | undefined>,
+    ])
+      .then(([res, defRes]) => {
         const raw = res?.settings?.sessionCapabilities ?? {}
         const byKey: Record<string, CapabilityId[]> = {}
         for (const [k, v] of Object.entries(raw)) {
           // An empty list is a remembered "off", so keep it.
           byKey[k] = normalizeCapabilities(v)
         }
-        useSessionCapabilitiesStore.setState((s) => ({ byKey: { ...byKey, ...s.byKey }, loaded: true }))
+        // 全局默认：Record<capability, boolean> → 能力列表。空对象 = 没配过 → null（用出厂默认）。
+        const rawDefaults = defRes?.settings?.capabilityDefaults
+        const userDefaults = defaultsRecordToCapabilities(rawDefaults)
+        useSessionCapabilitiesStore.setState((s) => ({ byKey: { ...byKey, ...s.byKey }, userDefaults, loaded: true }))
       })
       .catch(() => useSessionCapabilitiesStore.setState({ loaded: true }))
   }
@@ -86,7 +120,7 @@ export function toggleCapabilityIn(
   id: CapabilityId,
   on: boolean,
 ): Record<string, CapabilityId[]> {
-  const current = byKey[key] ?? [...DEFAULT_CAPABILITIES]
+  const current = byKey[key] ?? userDefaultCapabilities()
   const next = on ? (current.includes(id) ? current : [...current, id]) : current.filter((c) => c !== id)
   return { ...byKey, [key]: next }
 }

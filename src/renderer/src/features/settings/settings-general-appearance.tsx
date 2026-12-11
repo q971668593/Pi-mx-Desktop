@@ -8,6 +8,7 @@ import { showAppUpdateDialog } from '@renderer/lib/app-update-notify'
 import { useSettingsDraft } from '@renderer/features/settings/settings-draft-context'
 import { PiSettingsPanel } from '@renderer/features/settings/pi-settings-panel'
 import { PromptPolishSettingsSection } from '@renderer/features/settings/prompt-polish-settings-section'
+import { CapabilityDefaultsSection } from '@renderer/features/settings/capability-defaults-section'
 import { AppearanceThemeEditor } from '@renderer/features/settings/appearance-theme-editor'
 import { AppearanceBackground } from '@renderer/features/settings/appearance-background'
 import { SettingsPageHeader } from '@renderer/features/settings/settings-shell'
@@ -273,6 +274,8 @@ export function GeneralSettings() {
       <SettingsSection title={t('common:shortcuts.title')}>
         <ShortcutBindingsRow />
       </SettingsSection>
+
+      <CapabilityDefaultsSection />
 
       <PromptPolishSettingsSection />
 

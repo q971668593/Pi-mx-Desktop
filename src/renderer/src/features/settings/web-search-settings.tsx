@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ipcClient } from '@renderer/lib/ipc-client'
+import { cn } from '@renderer/lib/utils'
 import { SettingRow, SettingsSection } from './settings-page-shared'
 import { btnOutline, btnPrimary, inputCls } from './settings-controls'
 
@@ -179,13 +180,13 @@ export function WebSearchSettings({ showHeading = true }: { showHeading?: boolea
                 <div key={id} className="flex items-center gap-2">
                   <span className="w-4 text-center text-xs text-muted-foreground">{idx + 1}</span>
                   <span className="min-w-[9rem] text-sm">{t(`settings:webSearch.engineNames.${id}`)}</span>
-                  <button type="button" className={btnOutline} disabled={idx === 0} onClick={() => moveFree(id, -1)} aria-label="move up">
+                  <button type="button" className={cn(btnOutline, 'shrink-0')} disabled={idx === 0} onClick={() => moveFree(id, -1)} aria-label="move up">
                     ↑
                   </button>
-                  <button type="button" className={btnOutline} disabled={idx === settings.freeEngineOrder.length - 1} onClick={() => moveFree(id, 1)} aria-label="move down">
+                  <button type="button" className={cn(btnOutline, 'shrink-0')} disabled={idx === settings.freeEngineOrder.length - 1} onClick={() => moveFree(id, 1)} aria-label="move down">
                     ↓
                   </button>
-                  <button type="button" className={btnOutline} disabled={testing === id} onClick={() => void runTest(id)}>
+                  <button type="button" className={cn(btnOutline, 'shrink-0')} disabled={testing === id} onClick={() => void runTest(id)}>
                     {testing === id ? t('settings:webSearch.testRunning') : t('settings:webSearch.testEngine')}
                   </button>
                   {renderTestBadge(id) ? <span className="text-xs">{null}</span> : null}
@@ -229,15 +230,15 @@ export function WebSearchSettings({ showHeading = true }: { showHeading?: boolea
                         value={keyDrafts[id] ?? ''}
                         onChange={(event) => setKeyDrafts((prev) => ({ ...prev, [id]: event.target.value }))}
                       />
-                      <button type="button" className={btnPrimary} disabled={savingKey === id || !(keyDrafts[id] || '').trim()} onClick={() => void saveKey(id)}>
+                      <button type="button" className={cn(btnPrimary, 'shrink-0')} disabled={savingKey === id || !(keyDrafts[id] || '').trim()} onClick={() => void saveKey(id)}>
                         {t('settings:webSearch.keySave')}
                       </button>
                       {info?.hasKey ? (
-                        <button type="button" className={btnOutline} onClick={() => void clearKey(id)}>
+                        <button type="button" className={cn(btnOutline, 'shrink-0')} onClick={() => void clearKey(id)}>
                           {t('settings:webSearch.keyClear')}
                         </button>
                       ) : null}
-                      <button type="button" className={btnOutline} disabled={testing === id} onClick={() => void runTest(id)}>
+                      <button type="button" className={cn(btnOutline, 'shrink-0')} disabled={testing === id} onClick={() => void runTest(id)}>
                         {testing === id ? t('settings:webSearch.testRunning') : t('settings:webSearch.testEngine')}
                       </button>
                     </div>

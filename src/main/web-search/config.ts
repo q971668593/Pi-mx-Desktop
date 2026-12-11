@@ -7,7 +7,7 @@ import type { SearchEngineId } from './types'
 
 export type WebSearchSettings = {
   enabled: boolean
-  /** Free engines in the user's preferred order; paid engines with keys jump in front. */
+  /** Free engines in the user's preferred order; keyed paid engines are the fallback behind them. */
   freeEngineOrder: SearchEngineId[]
   /** Cache toggle (default on). */
   cacheEnabled: boolean
