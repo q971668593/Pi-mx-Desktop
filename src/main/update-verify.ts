@@ -23,10 +23,20 @@ export function parseChecksumManifest(text: string): ChecksumEntry[] {
   return entries
 }
 
-/** 在 manifest 里按相对路径找条目；大小写不敏感的文件名比较走调用方规约，这里精确匹配。 */
+/**
+ * GitHub 上传 release asset 时会把文件名里的空格替换成点号：
+ * 本地产物 `Pi mx-Setup-x.y.z-x64.exe` → 线上资产 `Pi.mx-Setup-x.y.z-x64.exe`。
+ * SHA256SUMS 在本地生成时写的是带空格的原始名，而应用下载回来的是 GitHub 资产名，
+ * 直接精确匹配永远对不上——空格 / 点号互算同一文件。
+ */
+function normalizeAssetName(name: string): string {
+  return name.replace(/[\s.]+/g, '.')
+}
+
+/** 在 manifest 里按相对路径找条目；文件名按 GitHub 资产命名规约归一化（空格↔点号）后比较。 */
 export function findChecksumEntry(entries: ChecksumEntry[], relPath: string): ChecksumEntry | null {
-  const normalized = relPath.replace(/\\/g, '/').replace(/^\.\//, '')
-  return entries.find((entry) => entry.path.replace(/^\.\//, '') === normalized) ?? null
+  const normalized = normalizeAssetName(relPath.replace(/\\/g, '/').replace(/^\.\//, ''))
+  return entries.find((entry) => normalizeAssetName(entry.path.replace(/^\.\//, '')) === normalized) ?? null
 }
 
 export async function sha256File(absPath: string): Promise<string> {

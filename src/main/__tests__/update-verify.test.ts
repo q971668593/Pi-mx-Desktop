@@ -112,3 +112,19 @@ describe('findChecksumAssetUrl', () => {
     expect(findChecksumAssetUrl([{ name: 'Pi-1.0.0.exe', url: 'https://x/exe' }])).toBeNull()
   })
 })
+
+describe('GitHub 资产名空格→点号规约', () => {
+  it('清单写带空格的本地产物名时，仍能匹配 GitHub 资产名（点号）', async () => {
+    // SHA256SUMS 由 CI 在本地构建目录生成，文件名带空格；GitHub 上传后资产名空格变点号
+    const manifest = `${'a'.repeat(64)}  Pi mx-Setup-2.2.4-x64.exe\n`
+    const entry = findChecksumEntry(parseChecksumManifest(manifest), 'Pi.mx-Setup-2.2.4-x64.exe')
+    expect(entry).not.toBeNull()
+    expect(entry?.path).toBe('Pi mx-Setup-2.2.4-x64.exe')
+  })
+
+  it('清单写点号资产名时，反向也能匹配', async () => {
+    const manifest = `${'b'.repeat(64)}  Pi.mx-Setup-2.2.4-x64.exe\n`
+    const entry = findChecksumEntry(parseChecksumManifest(manifest), 'Pi mx-Setup-2.2.4-x64.exe')
+    expect(entry).not.toBeNull()
+  })
+})

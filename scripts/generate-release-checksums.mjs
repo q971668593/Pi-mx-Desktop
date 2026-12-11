@@ -42,7 +42,9 @@ export async function generateChecksums(artifactDir, outputPath = join(artifactD
     if (!st.isFile() || st.size === 0) continue
     const rel = relative(artifactDir, file).replace(/\\/g, '/')
     const digest = await sha256File(file)
-    lines.push(`${digest}  ${rel}`)
+    // GitHub 上传 release asset 会把文件名空格换成点号（Pi mx-… → Pi.mx-…），
+    // 清单里必须写线上资产名，否则应用下载回来后永远匹配不上条目。
+    lines.push(`${digest}  ${rel.replace(/\s/g, '.')}`)
   }
   const body = `${lines.join('\n')}\n`
   await writeFile(outputPath, body, 'utf8')
