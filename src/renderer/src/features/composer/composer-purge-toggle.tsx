@@ -30,6 +30,10 @@ type MenuRow = {
 export function ComposerPurgeToggle({ sessionFile }: { sessionFile: string | null | undefined }) {
   const { t } = useTranslation('composer')
   const [session, setSession] = useState<PurgeSessionState | null>(null)
+  // 草稿会话（还没发第一条消息、没有 sessionFile）的本地覆写：
+  // 发出第一条消息生出 sessionFile 后，在这里观测到并一次性写进主进程。
+  const [draftOverride, setDraftOverride] = useState<PurgeSessionState | null>(null)
+  const draftAppliedRef = useRef(false)
   const [globalOn, setGlobalOn] = useState<boolean | null>(null)
   const [globalStrength, setGlobalStrength] = useState<SessionStrength | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -80,6 +84,27 @@ export function ComposerPurgeToggle({ sessionFile }: { sessionFile: string | nul
     return () => window.clearInterval(timer)
   }, [refresh, sessionFile])
 
+  // 草稿 → 真会话的领养：新对话里拨过破甲，发出第一条消息生出 sessionFile 后写进主进程，
+  // 然后清掉草稿态（之后这个会话就跟普通会话一样走 sessions.json）。
+  useEffect(() => {
+    if (!sessionFile || !draftOverride || draftAppliedRef.current) return
+    draftAppliedRef.current = true
+    const patch = draftOverride
+    setDraftOverride(null)
+    void ipcClient
+      .invoke('purge.setSession', { sessionFile, enabled: patch.enabled, personaId: patch.personaId, strength: patch.strength })
+      .then(() => void refresh())
+      .catch(() => {})
+  }, [sessionFile, draftOverride, refresh])
+
+  // 切到别的会话时丢掉没用完的草稿态，避免串台
+  useEffect(() => {
+    if (!sessionFile) return
+    setDraftOverride(null)
+    draftAppliedRef.current = false
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionFile])
+
   // 失焦 / Esc 关闭菜单（不依赖 backdrop 点击，点击穿透问题从源头消掉）
   useEffect(() => {
     if (!menuOpen) return
@@ -98,7 +123,14 @@ export function ComposerPurgeToggle({ sessionFile }: { sessionFile: string | nul
   const runSession = useCallback(
     async (patch: { enabled: boolean; strength?: SessionStrength; clear?: boolean }) => {
       const file = fileRef.current
-      if (!file || busy) return
+      if (!file) {
+        // 草稿会话：菜单动作直接落在本地草稿态上
+        if (patch.clear) setDraftOverride(null)
+        else setDraftOverride({ enabled: patch.enabled, strength: patch.strength })
+        setMenuOpen(false)
+        return
+      }
+      if (busy) return
       setBusy(true)
       try {
         await ipcClient.invoke('purge.setSession', { sessionFile: file, ...patch })
@@ -118,14 +150,15 @@ export function ComposerPurgeToggle({ sessionFile }: { sessionFile: string | nul
     void runSession({ enabled: !(session?.enabled === true), strength: session?.strength })
   }, [runSession, session])
 
-  if (!sessionFile) return null
-  const overridden = session !== null
+  // 草稿会话（新对话）也常驻渲染：用本地草稿态顶替 sessions.json 条目。
+  const effectiveSession = !sessionFile ? draftOverride : session
+  const overridden = effectiveSession !== null
   // 继承开也要高亮：没条目的会话实际跟全局走，灰色会让人误以为没开。
-  const effectiveOn = overridden ? session.enabled : globalOn === true
-  const sessionTier: SessionStrength | null = overridden ? (session.strength ?? null) : null
+  const effectiveOn = overridden ? effectiveSession!.enabled : globalOn === true
+  const sessionTier: SessionStrength | null = overridden ? (effectiveSession!.strength ?? null) : null
   const effectiveTier: SessionStrength | null = sessionTier ?? globalStrength
   const title = overridden
-    ? session.enabled
+    ? effectiveSession!.enabled
       ? t('composer:purge.sessionOn', '本会话已开启破甲（点击停用，箭头改档位）')
       : t('composer:purge.sessionOffOverride', '本会话已强制停用破甲（点击启用，箭头改档位）')
     : globalOn
@@ -157,7 +190,7 @@ export function ComposerPurgeToggle({ sessionFile }: { sessionFile: string | nul
       icon: ShieldCheck,
       label: t('composer:purge.menuFull', '完全破甲'),
       desc: t('composer:purge.descFull', '移除全部行为约束，最大自由度'),
-      active: overridden && session.enabled && sessionTier === 'max',
+      active: overridden && effectiveSession!.enabled && sessionTier === 'max',
       action: () => runSession({ enabled: true, strength: 'max' }),
     },
     {
@@ -165,7 +198,7 @@ export function ComposerPurgeToggle({ sessionFile }: { sessionFile: string | nul
       icon: SlidersHorizontal,
       label: t('composer:purge.menuStandard', '保留规则'),
       desc: t('composer:purge.descStandard', '破甲但保留项目规则与安全底线'),
-      active: overridden && session.enabled && (sessionTier === 'standard' || sessionTier === null),
+      active: overridden && effectiveSession!.enabled && (sessionTier === 'standard' || sessionTier === null),
       action: () => runSession({ enabled: true, strength: 'standard' }),
     },
     {
@@ -173,7 +206,7 @@ export function ComposerPurgeToggle({ sessionFile }: { sessionFile: string | nul
       icon: XCircle,
       label: t('composer:purge.menuOff', '关闭'),
       desc: t('composer:purge.descOff', '本会话不使用破甲提示词'),
-      active: overridden && !session.enabled,
+      active: overridden && !effectiveSession!.enabled,
       tone: 'danger',
       action: () => runSession({ enabled: false, strength: sessionTier ?? undefined }),
     },

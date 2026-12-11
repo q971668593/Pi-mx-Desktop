@@ -110,10 +110,25 @@ export function Seg<T extends string>({
   label?: string
   disabled?: boolean
 }) {
+  // settings-seg 这个 CSS 类在样式表里根本不存在（历史遗留），按钮一直裸奔。
+  // 直接用 Tailwind 画 segmented control：灰底槽 + 圆角 + 选中抬起，跟浏览器三态同款。
   return (
-    <div className="settings-seg" role="group" aria-label={label}>
+    <div role="group" className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-[var(--bg-hover)] p-0.5">
       {options.map((o) => (
-        <button key={o.id} type="button" title={o.title} disabled={disabled} aria-pressed={o.id === value} onClick={() => onChange(o.id)}>
+        <button
+          key={o.id}
+          type="button"
+          title={o.title}
+          disabled={disabled}
+          aria-pressed={o.id === value}
+          onClick={() => onChange(o.id)}
+          className={
+            'whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ' +
+            (o.id === value
+              ? 'bg-background font-medium text-foreground shadow-[0_0_0_0.5px_var(--border)] dark:bg-[#46474d] dark:shadow-none'
+              : 'text-foreground-secondary hover:text-foreground')
+          }
+        >
           {o.label}
         </button>
       ))}
