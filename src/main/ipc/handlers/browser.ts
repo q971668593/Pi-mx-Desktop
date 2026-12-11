@@ -14,6 +14,7 @@ import { writeClipboardTempText } from '../../clipboard-temp-images'
 import { openHelpRequests, respondHelp } from '../../browser/agent/help'
 import { chromeBridgeEnabled, chromeBridgeStatus, extensionPath, getChromeHost, regenerateChromeToken, setChromeBridgeEnabled, startChromeBridge } from '../../browser/chrome'
 import { configureSiteNotes, deleteSiteNotes, listSiteNotes, readSiteNotes } from '../../browser/agent/site-notes'
+import { readWebSearchSettings } from '../../web-search/config'
 
 function sdkAtLeast(version: string, min: [number, number, number]): boolean {
   const v = version.replace(/^v/, '').split(/[.-]/).slice(0, 3).map((x) => Number.parseInt(x, 10) || 0)
@@ -30,7 +31,7 @@ export function registerBrowserHandlers(): void {
   configureCapabilities({
     browserPanelEnabled: () => !!configStore.get('rightPanelPrefs')?.browser,
     chromeBridgeEnabled: () => chromeBridgeEnabled(),
-    webSearchEnabled: () => true,
+    webSearchEnabled: () => readWebSearchSettings().enabled,
     computerUseEnabled: supportsComputerControl,
     // tool_search arrived in pi 0.99; older runtimes get every browser tool declared.
     deferTools: () => sdkAtLeast(resolveActiveSdk(app.getPath('userData')).version, [0, 99, 0]),

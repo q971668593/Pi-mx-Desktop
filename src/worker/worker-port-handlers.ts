@@ -18,6 +18,7 @@ import { handleImageToolResponse } from './worker-image-tools.js'
 import { handleKnowledgeToolResponse } from './worker-knowledge-tools.js'
 // canvas 主机工具响应（上游移植）
 import { handleCanvasToolResponse } from './worker-canvas-tools.js'
+import { handleWebSearchToolResponse } from './worker-web-search-tools.js'
 
 const dispatch: Record<string, (msg: WorkerIncomingMessage, reply: WorkerReply) => Promise<void>> = {
   'init': Turn.handleInit,
@@ -44,6 +45,7 @@ const dispatch: Record<string, (msg: WorkerIncomingMessage, reply: WorkerReply) 
   'image-tool-response': handleImageToolResponse,
   'knowledge-tool-response': handleKnowledgeToolResponse,
   'canvas-tool-response': handleCanvasToolResponse,
+  'web-search-tool-response': handleWebSearchToolResponse,
   'newSession': Session.handleNewsession,
   'listSessions': Session.handleListsessions,
   'loadSession': Session.handleLoadsession,

@@ -39,7 +39,10 @@ export function isComputerCapabilityTool(name: string): boolean {
   return /^computer(?:[_-]|$)/i.test(name)
 }
 
-/** Web-search package tools (pi-search: search, search_*, web_fetch, web_map, docs_search, plan_*). */
+/**
+ * Web-search package tools (pi-search: search, search_*, web_fetch, web_map, docs_search, plan_*)
+ * plus the built-in host tools (web_search, web_fetch) — both are gated by the same capability.
+ */
 export function isWebSearchCapabilityTool(name: string): boolean {
-  return /^(?:search(?:[_-]|$)|docs_search|web_fetch|web_map|context7_|plan_)/i.test(name)
+  return /^(?:search(?:[_-]|$)|web_search|docs_search|web_fetch|web_map|context7_|plan_)/i.test(name)
 }

@@ -57,3 +57,50 @@ export function getCodexAccessToken(): string | null {
     return null
   }
 }
+// ---- Generic per-feature secrets (web-search engine keys etc.) --------------------------
+// Same safeStorage backing as the codex token, namespaced keys: `secret:<feature>:<id>`.
+
+function genericKey(feature: string, id: string): string {
+  return `secret:${feature}:${id}`
+}
+
+export function setSecretValue(feature: string, id: string, value: string | null | undefined): void {
+  if (!backing) return
+  const key = genericKey(feature, id)
+  const trimmed = value?.trim()
+  if (!trimmed) {
+    if (backing.delete) backing.delete(key)
+    else backing.set(key, undefined)
+    return
+  }
+  if (!isCodexTokenEncryptionAvailable()) {
+    console.warn(`[secret-store] safeStorage unavailable; ${feature}/${id} not persisted`)
+    return
+  }
+  backing.set(key, safeStorage.encryptString(trimmed).toString('base64'))
+}
+
+export function getSecretValue(feature: string, id: string): string | null {
+  if (!backing) return null
+  const raw = backing.get(genericKey(feature, id))
+  if (raw == null || raw === '') return null
+  if (!isCodexTokenEncryptionAvailable()) return null
+  try {
+    const plain = safeStorage.decryptString(Buffer.from(String(raw), 'base64'))
+    return plain || null
+  } catch {
+    return null
+  }
+}
+
+export function hasSecretValue(feature: string, id: string): boolean {
+  return getSecretValue(feature, id) != null
+}
+
+export function setWebSearchKey(engineId: string, value: string | null | undefined): void {
+  setSecretValue('websearch', engineId, value)
+}
+
+export function getWebSearchKey(engineId: string): string | null {
+  return getSecretValue('websearch', engineId)
+}

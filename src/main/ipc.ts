@@ -33,6 +33,7 @@ import { registerLinkHandlers } from './ipc/handlers/links'
 import { registerWorkspaceTaskHandlers } from './ipc/handlers/workspace-tasks'
 import { registerTeamBoardHandlers } from './ipc/handlers/team-board'
 import { registerImageGenHandlers } from './ipc/handlers/image-gen'
+import { registerWebSearchHandlers } from './ipc/handlers/web-search'
 import { registerPurgeHandlers } from './ipc/handlers/purge'
 import { registerFeedbackHandlers } from './ipc/handlers/feedback'
 import { registerKnowledgeBaseHandlers } from './ipc/handlers/knowledge-base'
@@ -58,6 +59,7 @@ export function registerAllHandlers(): void {
   registerWorkspaceTaskHandlers()
   registerTeamBoardHandlers()
   registerImageGenHandlers()
+  registerWebSearchHandlers()
   registerSessionHandlers()
   registerPromptHandlers()
   registerSessionGoalHandlers()

@@ -272,6 +272,16 @@ export function attachWorkerHandlers(
         .catch((error) => safeWrite(`[WorkerManager] browser tool failed: ${String(error)}`))
     }
 
+    if (data.type === 'web-search-tool-request') {
+      void import('./web-search/web-search-tool-bridge')
+        .then(({ handleWebSearchToolRequest }) =>
+          handleWebSearchToolRequest(data as Record<string, unknown>, (message) => {
+            if (slot.worker === transport) transport.postMessage(message as Record<string, unknown>)
+          }),
+        )
+        .catch((error) => safeWrite(`[WorkerManager] web search tool failed: ${String(error)}`))
+    }
+
     if (data.type === 'image-tool-request') {
       void import('./image-gen/tool-bridge')
         .then(({ handleImageToolRequest }) => handleImageToolRequest(data, slot, (message) => {
@@ -338,6 +348,12 @@ export function attachWorkerHandlers(
     if (data.type === 'browser-tool-cancel') {
       void import('./browser/browser-tool-bridge')
         .then(({ cancelBrowserToolRequest }) => cancelBrowserToolRequest(String(data.callId ?? '')))
+        .catch(() => undefined)
+    }
+
+    if (data.type === 'web-search-tool-cancel') {
+      void import('./web-search/web-search-tool-bridge')
+        .then(({ handleWebSearchToolCancel }) => handleWebSearchToolCancel(data))
         .catch(() => undefined)
     }
 

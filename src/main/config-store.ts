@@ -130,6 +130,13 @@ export interface StoreSchema {
   sessionCapabilities: Record<string, import('@shared/capabilities').CapabilityId[]>
   /** 内置生图：订阅（~/.codex/auth.json）或自定义中转；off = 继续走 MCP。 */
   imageGen: import('@shared/image-gen').ImageGenConfig
+  /** 内置网络搜索：开关、免费引擎顺序、缓存与默认条数；引擎 Key 走 secret-store，不进这里。 */
+  webSearch: {
+    enabled: boolean
+    freeEngineOrder: string[]
+    cacheEnabled: boolean
+    defaultCount: number
+  }
   /** Model used by desktop helpers (Git messages, task detection). Null until chosen in Settings. */
   pluginModel: { provider: string; modelId: string; thinkingLevel?: import('@shared/model-thinking-levels').ModelThinkingLevel } | null
   /** Mobile remote gateway (off unless the user enables it in Settings → 手机连接). */
@@ -213,6 +220,7 @@ const store = new Store<StoreSchema>({
     sessionCapabilities: {},
     pluginModel: null,
     imageGen: DEFAULT_IMAGE_GEN_CONFIG,
+    webSearch: { enabled: true, freeEngineOrder: ['bing', 'duckduckgo', 'searxng'], cacheEnabled: true, defaultCount: 5 },
   },
   // electron-store 依赖 Electron app 推导 cwd；vitest/node 环境没有 app，缺 projectName 会直接抛
   // 「Please specify the projectName option」。生产环境 cwd 仍由 app userData 决定（不受此键影响），

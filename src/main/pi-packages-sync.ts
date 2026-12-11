@@ -7,7 +7,8 @@ const AGENT_DIR = () => resolveActiveAgentDir()
 
 /** 与终端常用、但常被漏写进 settings.packages 的 git 包 */
 const RECOMMENDED_GIT_PACKAGES: { entry: string; repoFolder: string }[] = [
-  { entry: 'git:github.com/justhil/pi-search', repoFolder: 'pi-search' },
+  // pi-search 已从推荐清单移除：网络搜索已内置（web_search/web_fetch 主机工具），
+  // 该包仅为遗留用户保留兼容，不再自动写入 settings.packages。
   { entry: 'git:github.com/justhil/pi-fast-context', repoFolder: 'pi-fast-context' },
 ]
 

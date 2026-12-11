@@ -34,7 +34,8 @@
     "mobile": "Mobile",
     "usage": "Usage",
     "purge": "Purge",
-    "lessons": "Lessons"
+    "lessons": "Lessons",
+    "webSearch": "Web search"
   },
   "general": {
     "title": "General",
@@ -1876,5 +1877,60 @@
     "status_dropped": "Ignored",
     "sourceManual": "Manual",
     "sourceModel": "Model"
+  },
+  "webSearch": {
+    "title": "Web search",
+    "description": "Built-in search and page fetching: a free-engine fallback chain plus optional paid engines on top. The agent uses the web_search / web_fetch tools.",
+    "enabled": "Enable web search",
+    "enabledHint": "When off, the web_search / web_fetch tools stop working immediately and the capability is hidden from the Tools menu.",
+    "defaultCount": "Default result count",
+    "defaultCountHint": "Used when the model does not pass a count (1-10).",
+    "cache": "Enable cache",
+    "cacheHint": "Identical searches are cached for 30 minutes and pages for 1 hour.",
+    "cacheClear": "Clear cache and cooldowns",
+    "cacheCleared": "Cache and cooldowns cleared",
+    "freeOrder": "Free engine order",
+    "freeOrderHint": "Tried in order with automatic fallback; engines blocked by anti-bot measures cool down for 10 minutes.",
+    "paidSection": "Paid engines (optional)",
+    "paidHint": "Engines with a key jump ahead of the free chain. Keys are encrypted locally and never shown again. DeepSeek reuses the same platform key (¥5 per 1000 queries).",
+    "keyPlaceholder": "Paste API key, then save",
+    "keySet": "Configured",
+    "keyUnset": "Not configured",
+    "keySave": "Save",
+    "keyClear": "Clear",
+    "keySaved": "Key saved",
+    "keySaveFailed": "Save failed",
+    "keyCleared": "Key cleared",
+    "testSection": "Connectivity test",
+    "testQuery": "Test query",
+    "testQueryPlaceholder": "Type a test search query",
+    "testChain": "Test whole chain",
+    "testEngine": "Test",
+    "testRunning": "Testing…",
+    "testOk": "OK",
+    "testFail": "Failed",
+    "testResultMs": "{{ms}} ms, {{count}} results",
+    "testNoResults": "The engine returned 0 results",
+    "testAttempts": "Fallback log",
+    "fetchTest": "Fetch test",
+    "fetchUrlPlaceholder": "Enter a URL to test content extraction",
+    "engineNames": {
+      "bing": "Bing",
+      "duckduckgo": "DuckDuckGo",
+      "searxng": "SearXNG public instances",
+      "deepseek": "DeepSeek",
+      "exa": "Exa",
+      "tavily": "Tavily",
+      "brave": "Brave"
+    },
+    "engineNotes": {
+      "bing": "Free, via cn.bing.com, works in China, first choice.",
+      "duckduckgo": "Free but often bot-walled; serves as fallback.",
+      "searxng": "Free public instances, unstable, last resort only.",
+      "deepseek": "Paid ¥5/1000 queries, reuses the DeepSeek platform key.",
+      "exa": "Free tier ~1000 queries/month, no card needed.",
+      "tavily": "Free tier 1000 queries/month, no card needed.",
+      "brave": "Free tier ~1000 queries/month, card required."
+    }
   }
 }

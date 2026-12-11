@@ -9,6 +9,7 @@ import {
   Brain,
   ChevronLeft,
   Cpu,
+  Globe,
   Inbox,
   LayoutPanelLeft,
   Palette,
@@ -99,6 +100,9 @@ const PurgeSettings = lazy(() =>
 const LessonSettingsPanel = lazy(() =>
   import('@renderer/features/settings/lesson-settings-panel').then((m) => ({ default: m.LessonSettingsPanel })),
 )
+const WebSearchSettingsPage = lazy(() =>
+  import('@renderer/features/settings/web-search-settings-page').then((m) => ({ default: m.WebSearchSettingsPage })),
+)
 
 type SettingsPageId =
   | 'general'
@@ -109,6 +113,7 @@ type SettingsPageId =
   | 'resources'
   | 'pi'
   | 'purge'
+  | 'webSearch'
   | 'rightPanels'
   | 'mobile'
   | 'usage'
@@ -142,6 +147,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'resources', icon: Puzzle },
       { key: 'pi', icon: Cpu },
       { key: 'purge', icon: Zap },
+      { key: 'webSearch', icon: Globe },
     ],
   },
   {
@@ -512,6 +518,7 @@ export function SettingsPage() {
               </>
             )}
             {page === 'purge' && <PurgeSettings />}
+            {page === 'webSearch' && <WebSearchSettingsPage />}
             {page === 'rightPanels' && <RightPanelsSettings />}
             {page === 'mobile' && <MobileSettingsPanel />}
             {page === 'usage' && <UsageSettingsPanel />}

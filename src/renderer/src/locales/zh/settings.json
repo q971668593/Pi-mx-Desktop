@@ -34,7 +34,8 @@
     "mobile": "手机连接",
     "usage": "用量",
     "purge": "破甲",
-    "lessons": "教训档案"
+    "lessons": "教训档案",
+    "webSearch": "网络搜索"
   },
   "general": {
     "title": "通用",
@@ -1871,5 +1872,60 @@
     "status_dropped": "已忽略",
     "sourceManual": "手动",
     "sourceModel": "模型归纳"
+  },
+  "webSearch": {
+    "title": "网络搜索",
+    "description": "内置搜索与网页抓取：免费引擎回落链 + 可选付费引擎置顶。配好后 agent 用 web_search / web_fetch 工具。",
+    "enabled": "启用网络搜索",
+    "enabledHint": "关掉后 web_search / web_fetch 工具立即不可用，会话里的「网络搜索」开关也会隐藏。",
+    "defaultCount": "默认结果条数",
+    "defaultCountHint": "模型没指定条数时用这里的值（1-10）。",
+    "cache": "启用缓存",
+    "cacheHint": "相同搜索缓存 30 分钟、网页缓存 1 小时，省钱省时间。",
+    "cacheClear": "清空缓存与冷却",
+    "cacheCleared": "缓存与冷却已清空",
+    "freeOrder": "免费引擎顺序",
+    "freeOrderHint": "按顺序尝试，失败自动回落下一个；被反爬拦住的引擎自动冷却 10 分钟。",
+    "paidSection": "付费引擎（可选）",
+    "paidHint": "填了 Key 的引擎自动排到免费链最前面。Key 加密存本机，不会回显。DeepSeek 与模型 API 同一把 Key，¥5/1000 次。",
+    "keyPlaceholder": "粘贴 API Key 后保存",
+    "keySet": "已配置",
+    "keyUnset": "未配置",
+    "keySave": "保存",
+    "keyClear": "清除",
+    "keySaved": "Key 已保存",
+    "keySaveFailed": "保存失败",
+    "keyCleared": "Key 已清除",
+    "testSection": "连通性测试",
+    "testQuery": "测试查询",
+    "testQueryPlaceholder": "输入一句测试搜索词",
+    "testChain": "测试整条回落链",
+    "testEngine": "单测",
+    "testRunning": "测试中…",
+    "testOk": "成功",
+    "testFail": "失败",
+    "testResultMs": "{{ms}} 毫秒，{{count}} 条结果",
+    "testNoResults": "引擎返回了 0 条结果",
+    "testAttempts": "回落记录",
+    "fetchTest": "抓取测试",
+    "fetchUrlPlaceholder": "输入一个网址测试正文提取",
+    "engineNames": {
+      "bing": "必应 (Bing)",
+      "duckduckgo": "DuckDuckGo",
+      "searxng": "SearXNG 公共实例",
+      "deepseek": "DeepSeek",
+      "exa": "Exa",
+      "tavily": "Tavily",
+      "brave": "Brave"
+    },
+    "engineNotes": {
+      "bing": "免费，走 cn.bing.com，国内直连可用，首选。",
+      "duckduckgo": "免费，常被反爬拦住，自动当备胎。",
+      "searxng": "免费公共实例，不稳定，只作兜底。",
+      "deepseek": "付费 ¥5/1000 次，复用 DeepSeek 开放平台 Key。",
+      "exa": "免费档约 1000 次/月，不绑卡可领。",
+      "tavily": "免费档 1000 次/月，不绑卡可领。",
+      "brave": "免费档约 1000 次/月，需绑卡。"
+    }
   }
 }

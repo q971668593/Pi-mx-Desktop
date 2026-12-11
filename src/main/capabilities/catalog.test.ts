@@ -10,8 +10,10 @@ configureCapabilities({ browserPanelEnabled: () => !!prefs.browser, webSearchEna
 
 describe('capability catalog', () => {
   it('keeps workspace catalog results independent from session activation', () => {
-    expect(capabilityCatalog({ 'web-search': 2 }).find((c) => c.id === 'web-search')).toMatchObject({ available: true, tools: 2 })
-    expect(capabilityCatalog({ 'web-search': 0 }).find((c) => c.id === 'web-search')).toMatchObject({ available: false, tools: 0 })
+    // Built-in web_search + web_fetch count 2; legacy pi-search package tools add on top.
+    // Availability no longer depends on the package being installed — only the Settings toggle.
+    expect(capabilityCatalog({ 'web-search': 2 }).find((c) => c.id === 'web-search')).toMatchObject({ available: true, tools: 4 })
+    expect(capabilityCatalog({ 'web-search': 0 }).find((c) => c.id === 'web-search')).toMatchObject({ available: true, tools: 2 })
     expect(capabilityToolFamilies(['web-search'])).toEqual(['web-search'])
     expect(capabilitySectionMap(['web-search'])).toHaveProperty('web-search')
     expect(capabilityCatalog({ 'web-search': 2 }).find((c) => c.id === 'web-search')?.available).toBe(true)
