@@ -63,15 +63,26 @@ export async function downloadAndLaunchUpdate(opts: {
 
   downloadInFlight = true
   const dir = join(app.getPath('temp'), 'pi-desktop-updates')
-  const dest = join(dir, fileName)
+  // Windows 下若上次启动的安装器还没关，目标文件被它独占——unlink 直接 EBUSY 炸掉整个下载。
+  // 用带时间戳的唯一文件名绕开占用，顺手在后台清理历史遗留（best-effort，失败静默）。
+  const uniqueName = fileName.replace(/(\.\w+)$/, `-${Date.now()}$1`)
+  const dest = join(dir, uniqueName)
 
   try {
     await mkdir(dir, { recursive: true })
-    try {
-      await unlink(dest)
-    } catch {
-      /* ok */
-    }
+    const { readdir } = await import('node:fs/promises')
+    void readdir(dir)
+      .then((entries) => {
+        for (const entry of entries) {
+          if (entry === uniqueName) continue
+          unlink(join(dir, entry)).catch(() => {
+            /* 还被占用就算了，下次再清 */
+          })
+        }
+      })
+      .catch(() => {
+        /* ok */
+      })
 
     sendProgress({
       phase: 'downloading',
